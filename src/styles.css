@@ -71,6 +71,55 @@ body {
   min-height: 0;
 }
 
+/*
+ * Molde: grade com a barra de cores, a de ferramentas e a área do papel.
+ * Deitado: cores em cima e ferramentas numa coluna à esquerda (em tela cheia, cores à direita).
+ * Em pé: cores em cima e ferramentas embaixo.
+ */
+.molde-panel {
+  display: grid;
+  grid-template-areas:
+    'colors colors'
+    'tools area';
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto 1fr;
+}
+#colors {
+  grid-area: colors;
+}
+#tools {
+  grid-area: tools;
+  flex-direction: column;
+  align-content: center;
+}
+#molde-area {
+  grid-area: area;
+}
+.app.full-draw .molde-panel {
+  grid-template-areas: 'tools area colors';
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: 1fr;
+}
+.app.full-draw #colors {
+  flex-direction: column;
+  align-content: center;
+}
+@media (orientation: portrait) {
+  .molde-panel,
+  .app.full-draw .molde-panel {
+    grid-template-areas:
+      'colors'
+      'area'
+      'tools';
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto;
+  }
+  #tools,
+  .app.full-draw #colors {
+    flex-direction: row;
+  }
+}
+
 .area {
   position: relative;
   flex: 1;
@@ -178,6 +227,22 @@ button {
   display: inline-block;
   border-radius: 50%;
   background: var(--ink);
+  /* contorno leve para a bolinha branca aparecer no botão branco */
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+/* Painel flutuante (espessura, formas…), aberto ao lado do botão. */
+.popover {
+  position: fixed;
+  z-index: 30;
+  padding: 10px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
+}
+.size-options {
+  display: flex;
+  gap: 8px;
 }
 
 .tiny {

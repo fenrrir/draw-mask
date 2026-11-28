@@ -7,6 +7,7 @@ import { drawMolde, makeMoldeSpec, type MoldeSpec } from './draw/molde';
 import { DrawingBoard, canvasToBlob } from './draw/board';
 import { ToolController } from './draw/tools/controller';
 import { InputRouter } from './draw/input';
+import { Toolbar } from './ui/toolbar';
 import { startCamera } from './camera';
 import { createTracker } from './ar/tracker';
 import { MirrorLoop } from './ar/loop';
@@ -62,11 +63,6 @@ const ui = {
   fps: el('fps'),
 };
 
-/** 8 cores fortes + branco (para desenhar sobre cabelo escuro). */
-const COLORS = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#ec407a', '#212121', '#ffffff'];
-/** Espessuras em px do canvas de desenho (33 px ≈ 1 cm no rosto). */
-const SIZES = [8, 18, 36];
-
 let toastTimer = 0;
 function toast(text: string): void {
   ui.toast.textContent = text;
@@ -89,81 +85,6 @@ function fit(box: HTMLElement, area: HTMLElement, aspect: number): { w: number; 
   box.style.width = `${size.w}px`;
   box.style.height = `${size.h}px`;
   return size;
-}
-
-function toolButton(label: string, aria: string): HTMLButtonElement {
-  const b = document.createElement('button');
-  b.className = 'tool';
-  b.textContent = label;
-  b.setAttribute('aria-label', aria);
-  return b;
-}
-
-function buildToolbars(
-  board: DrawingBoard,
-  tools: ToolController,
-  actions: { save(): void; gallery(): void; toggleDrawMode(): void },
-): HTMLButtonElement {
-  const swatches: HTMLButtonElement[] = [];
-  const sizeButtons: HTMLButtonElement[] = [];
-  const eraser = toolButton('🧽', 'Borracha');
-
-  const refresh = () => {
-    for (const b of swatches) {
-      const erasing = tools.current === 'eraser';
-      b.classList.toggle('selected', !erasing && b.dataset.color === tools.style.color);
-    }
-    for (const b of sizeButtons) b.classList.toggle('selected', Number(b.dataset.size) === tools.style.size);
-    eraser.classList.toggle('selected', tools.current === 'eraser');
-  };
-
-  for (const color of COLORS) {
-    const b = document.createElement('button');
-    b.className = 'swatch';
-    b.style.background = color;
-    b.dataset.color = color;
-    b.setAttribute('aria-label', `Cor ${color}`);
-    b.addEventListener('click', () => {
-      tools.setStyle({ color });
-      tools.select('brush');
-    });
-    swatches.push(b);
-    ui.colors.append(b);
-  }
-
-  SIZES.forEach((size, i) => {
-    const b = toolButton('', `Tamanho ${i + 1}`);
-    const dot = document.createElement('span');
-    dot.className = 'size-dot';
-    const d = 8 + i * 8;
-    dot.style.width = `${d}px`;
-    dot.style.height = `${d}px`;
-    b.append(dot);
-    b.dataset.size = String(size);
-    b.addEventListener('click', () => {
-      tools.setStyle({ size });
-    });
-    sizeButtons.push(b);
-    ui.tools.append(b);
-  });
-
-  eraser.addEventListener('click', () => {
-    tools.select(tools.current === 'eraser' ? 'brush' : 'eraser');
-  });
-  const undo = toolButton('↩️', 'Desfazer');
-  undo.addEventListener('click', () => board.undo());
-  const clear = toolButton('🗑️', 'Apagar tudo');
-  clear.addEventListener('click', () => board.clear());
-  const save = toolButton('💾', 'Salvar');
-  save.addEventListener('click', () => actions.save());
-  const gallery = toolButton('🖼️', 'Galeria');
-  gallery.addEventListener('click', () => actions.gallery());
-  const drawMode = toolButton('⛶', 'Desenho em tela cheia');
-  drawMode.addEventListener('click', () => actions.toggleDrawMode());
-  ui.tools.append(eraser, undo, clear, save, gallery, drawMode);
-  tools.onChange = refresh;
-  refresh();
-  return drawMode;
 }
 
 async function makeThumb(spec: MoldeSpec): Promise<Blob> {
@@ -299,13 +220,14 @@ async function boot(): Promise<void> {
     ui.app.classList.toggle('full-draw', mode === 'draw');
     ui.app.classList.toggle('full-mirror', mode === 'mirror');
     ui.btnFull.classList.toggle('selected', mode === 'mirror');
-    drawModeButton.textContent = mode === 'draw' ? '🪞' : '⛶';
-    drawModeButton.setAttribute('aria-label', mode === 'draw' ? 'Voltar ao espelho' : 'Desenho em tela cheia');
+    toolbar.setDrawMode(mode === 'draw');
     layout();
     if (mode === 'draw' || document.hidden) loop.stop();
     else loop.start();
   };
-  const drawModeButton = buildToolbars(board, tools, {
+  const toolbar = new Toolbar(ui.colors, ui.tools, tools, {
+    undo: () => board.undo(),
+    clear: () => board.clear(),
     save: () => void save(),
     gallery: () => void openGallery(),
     toggleDrawMode: () => setMode(mode === 'draw' ? 'split' : 'draw'),
