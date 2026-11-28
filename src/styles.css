@@ -54,6 +54,15 @@ body {
   display: none;
 }
 
+/* Desenho em tela cheia: o espelho some (e o laço da câmera pausa). */
+.app.full-draw {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+.app.full-draw .mirror-panel {
+  display: none;
+}
+
 .panel {
   position: relative;
   display: flex;

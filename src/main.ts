@@ -9,7 +9,7 @@ import { ToolController } from './draw/tools/controller';
 import { InputRouter } from './draw/input';
 import { startCamera } from './camera';
 import { createTracker } from './ar/tracker';
-import { PoseSmoother } from './ar/smoothing';
+import { MirrorLoop } from './ar/loop';
 import { MirrorScene } from './ar/scene';
 import { buildShell } from './ar/shell';
 import { buildOccluder } from './ar/occluder';
@@ -22,6 +22,8 @@ registerSW({ immediate: true });
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('fakecam')) {
   (await import('./dev/testkit')).installTestkit();
 }
+
+type Mode = 'split' | 'draw' | 'mirror';
 
 function el<T extends HTMLElement = HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -100,8 +102,8 @@ function toolButton(label: string, aria: string): HTMLButtonElement {
 function buildToolbars(
   board: DrawingBoard,
   tools: ToolController,
-  actions: { save(): void; gallery(): void },
-): void {
+  actions: { save(): void; gallery(): void; toggleDrawMode(): void },
+): HTMLButtonElement {
   const swatches: HTMLButtonElement[] = [];
   const sizeButtons: HTMLButtonElement[] = [];
   const eraser = toolButton('🧽', 'Borracha');
@@ -156,9 +158,12 @@ function buildToolbars(
   save.addEventListener('click', () => actions.save());
   const gallery = toolButton('🖼️', 'Galeria');
   gallery.addEventListener('click', () => actions.gallery());
-  ui.tools.append(eraser, undo, clear, save, gallery);
+  const drawMode = toolButton('⛶', 'Desenho em tela cheia');
+  drawMode.addEventListener('click', () => actions.toggleDrawMode());
+  ui.tools.append(eraser, undo, clear, save, gallery, drawMode);
   tools.onChange = refresh;
   refresh();
+  return drawMode;
 }
 
 async function makeThumb(spec: MoldeSpec): Promise<Blob> {
@@ -202,10 +207,16 @@ async function boot(): Promise<void> {
   const occluder = buildOccluder(model, metrics, config.occluderScale);
   mirror.head.add(occluder.group, shell);
 
-  let dirty = true;
-  board.onChange = () => {
-    dirty = true;
-  };
+  const loop = new MirrorLoop({
+    video: ui.video,
+    tracker,
+    mirror,
+    shell,
+    texture,
+    faceHint: ui.faceHint,
+    fps: ui.fps,
+  });
+  board.onChange = () => loop.markDirty();
 
   // 4. Salvar e galeria.
   let currentId: string | null = null;
@@ -281,7 +292,29 @@ async function boot(): Promise<void> {
     currentId = null;
     closeGallery();
   });
-  buildToolbars(board, tools, { save: () => void save(), gallery: () => void openGallery() });
+  // Modos da tela: dividido, desenho em tela cheia (espelho pausado) e espelho em tela cheia.
+  let mode: Mode = 'split';
+  const setMode = (next: Mode) => {
+    mode = next;
+    ui.app.classList.toggle('full-draw', mode === 'draw');
+    ui.app.classList.toggle('full-mirror', mode === 'mirror');
+    ui.btnFull.classList.toggle('selected', mode === 'mirror');
+    drawModeButton.textContent = mode === 'draw' ? '🪞' : '⛶';
+    drawModeButton.setAttribute('aria-label', mode === 'draw' ? 'Voltar ao espelho' : 'Desenho em tela cheia');
+    layout();
+    if (mode === 'draw' || document.hidden) loop.stop();
+    else loop.start();
+  };
+  const drawModeButton = buildToolbars(board, tools, {
+    save: () => void save(),
+    gallery: () => void openGallery(),
+    toggleDrawMode: () => setMode(mode === 'draw' ? 'split' : 'draw'),
+  });
+  // Em segundo plano, nada de câmera nem render.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) loop.stop();
+    else if (mode !== 'draw') loop.start();
+  });
 
   // 5. Layout: molde e palco do espelho mantêm a proporção do canvas e do vídeo.
   const layout = () => {
@@ -300,16 +333,15 @@ async function boot(): Promise<void> {
   let debug = false;
   const setDebug = (on: boolean) => {
     debug = on;
+    loop.debug = on;
     occluder.setDebug(on);
     ui.fps.classList.toggle('hidden', !on);
     ui.btnDebug.classList.toggle('selected', on);
   };
   setDebug(config.debug);
+  loop.start();
   ui.btnDebug.addEventListener('click', () => setDebug(!debug));
-  ui.btnFull.addEventListener('click', () => {
-    ui.app.classList.toggle('full-mirror');
-    layout();
-  });
+  ui.btnFull.addEventListener('click', () => setMode(mode === 'mirror' ? 'split' : 'mirror'));
 
   let photoFile: File | null = null;
   let photoUrl = '';
@@ -325,60 +357,6 @@ async function boot(): Promise<void> {
     if (photoFile) void sharePhoto(photoFile);
   });
   ui.btnPhotoClose.addEventListener('click', () => ui.photo.classList.add('hidden'));
-
-  // 7. Laço: detecta a cada frame novo do vídeo, suaviza a pose e desenha.
-  const smoother = new PoseSmoother(config.smoothMinCutoff, config.smoothBeta);
-  const pose = new THREE.Matrix4();
-  let lastVideoTime = -1;
-  let lastSeen = Number.NEGATIVE_INFINITY;
-  let lastUpload = 0;
-  let fade = 0;
-  let frames = 0;
-  let fpsT0 = performance.now();
-  let detectMs = 0;
-
-  const frame = (now: number) => {
-    requestAnimationFrame(frame);
-    const v = ui.video;
-    if (v.readyState >= 2 && v.currentTime !== lastVideoTime) {
-      lastVideoTime = v.currentTime;
-      const t0 = performance.now();
-      const result = tracker.detectForVideo(v, now);
-      detectMs = performance.now() - t0;
-      const m = result.facialTransformationMatrixes?.[0];
-      if (m) {
-        // Rosto voltou depois de sumir: recomeça o filtro na pose nova, sem "deslizar".
-        if (now - lastSeen > 500) smoother.reset();
-        smoother.update(m.data, now / 1000, pose, config.transposePose);
-        mirror.setPose(pose);
-        lastSeen = now;
-      }
-    }
-
-    const visible = now - lastSeen < 150;
-    fade += ((visible ? 1 : 0) - fade) * 0.25;
-    shell.material.opacity = fade;
-    mirror.head.visible = fade > 0.02;
-    ui.faceHint.classList.toggle('hidden', now - lastSeen < 1000);
-
-    // Reenvia a textura no máximo ~20 vezes por segundo.
-    if (dirty && now - lastUpload > 50) {
-      texture.needsUpdate = true;
-      dirty = false;
-      lastUpload = now;
-    }
-
-    mirror.render();
-
-    frames++;
-    if (debug && now - fpsT0 > 500) {
-      const fps = (frames * 1000) / (now - fpsT0);
-      ui.fps.textContent = `${fps.toFixed(0)} fps\ndetect ${detectMs.toFixed(1)} ms`;
-      frames = 0;
-      fpsT0 = now;
-    }
-  };
-  requestAnimationFrame(frame);
 
   ui.start.classList.add('hidden');
 }
