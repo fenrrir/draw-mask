@@ -42,14 +42,17 @@ traço: qualquer coisa que o Canvas 2D desenhar aparece no rosto.
   Environment (`face_geometry_from_landmarks_graph.cc`). A matriz sai coluna-maior (`matrix.cc`
   copia o buffer do Eigen e o `layout` padrão é `COLUMN_MAJOR`). `?transpose=1` não deve ser preciso.
 - Repositório git criado (branch `main`), com o primeiro commit.
+- **Marcos 2 a 4 validados com um rosto adulto, na câmera do Mac (28/11/2026), sem mudar parâmetros:**
+  o wireframe fica colado perto, longe (~1 m), com a cabeça virada ~45° e inclinada de lado. A coroa
+  acompanha a cabeça e o F sai legível na testa. De perfil (~90°) o MediaPipe perde o rosto: o desenho
+  some e aparece o 🙂, como previsto. Pontos roxos nos olhos, no modo debug, são reflexo das lentes dos
+  óculos, não o crânio: medido no modelo, a elipsoide fica ≥ 0,5 cm atrás da pele no rosto todo.
 - O overlay de fps foi para dentro do painel do espelho, com `pointer-events: none`: antes ele cobria
   os botões ✨ e ✖️ da galeria e da foto no modo debug.
 
 **Ainda não feito ou não testado**
 
-- **Nada foi testado com um rosto de verdade.** Faltam os marcos 2 a 4 com a câmera do Mac (Safari ou
-  Chrome em `http://localhost:5173/?debug=1`): wireframe colado no rosto, perto e longe; coroa na
-  cabeça; parte de trás sumindo ao girar; tremor e atraso da suavização.
+- Tremor e atraso da suavização com o rosto: as capturas não mostram; falta a impressão de quem testou.
 - O 📤 Compartilhar não foi clicado (o Chromium do painel não tem `navigator.share`, então cairia no
   download).
 - Nada foi testado no iPad.
@@ -85,20 +88,12 @@ O botão 🐞 no canto do espelho também liga e desliga o modo debug.
 
 ## Próximos passos, em ordem
 
-1. **Rodar com o rosto, no Safari ou Chrome do Mac:** `http://localhost:5173/?debug=1`, tocar em ▶️
-   e permitir a câmera. (O painel de navegador do app Claude bloqueia a câmera.)
-2. **Validar a pose (marco 2 da spec).** O wireframe ciano tem de ficar colado no rosto, perto e longe
-   da câmera, e com a cabeça virada. FOV de 63° e ordem coluna-maior já batem com o código-fonte do
-   MediaPipe, então um desalinhamento aponta para outra causa (proporção do vídeo, layout).
-   - Wireframe embaralhado ou girado de forma estranha: testar `?transpose=1`.
-   - Alinhado de perto, mas desalinhado de longe (ou o contrário): ajustar `?fov=`.
-   - Fixar em `src/config.ts` os valores que funcionarem.
-3. **Validar a casca (marco 3) com o rosto.** Coroa acima da testa do molde na cabeça; ao girar ~70°,
-   a parte de trás some. Se tremer com a cabeça parada, baixar `?mc`; se atrasar no movimento, subir
-   `?beta`. (Geometria e oclusor já conferidos com pose sintética.)
-4. **Teste do "F" com o rosto.** Já passou com pose sintética; confirmar com a câmera.
-5. **📤 Compartilhar** no Safari (no Mac e no iPad).
-6. **iPad.** `npm run dev:ipad` e abrir no Safari. Testar a câmera, o Apple Pencil (pressão e palma
+1. **Suavização com o rosto.** Se o desenho tremer com a cabeça parada, baixar `?mc`; se atrasar no
+   movimento, subir `?beta`. Fixar em `src/config.ts` o que funcionar.
+2. **Rosto de criança.** O canônico é adulto; testar `?occ=` (escala do oclusor) e a altura da coroa
+   no molde com uma criança.
+3. **📤 Compartilhar** no Safari (no Mac e no iPad).
+4. **iPad.** `npm run dev:ipad` e abrir no Safari. Testar a câmera, o Apple Pencil (pressão e palma
    da mão), o desempenho (meta: 30 fps, ver o overlay do debug), o layout em retrato (o vídeo da
    câmera pode vir em pé) e a instalação por Compartilhar → Adicionar à Tela de Início, com a câmera
    funcionando no app instalado.
