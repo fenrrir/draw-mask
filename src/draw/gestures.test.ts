@@ -100,3 +100,101 @@ describe('InputMachine: Pencil e palma', () => {
     ]);
   });
 });
+
+describe('InputMachine: dois dedos', () => {
+  it('segundo dedo logo depois do primeiro cancela o traço e vira gesto', () => {
+    t = 10_000;
+    const m = new InputMachine();
+    m.step(ev('down', 1, 'touch', 100, 100));
+    t += 120;
+    expect(m.step(ev('down', 2, 'touch', 200, 100))).toEqual([
+      { type: 'tool-cancel' },
+      { type: 'gesture-start', a: { x: 100, y: 100 }, b: { x: 200, y: 100 } },
+    ]);
+    expect(m.step(ev('move', 2, 'touch', 250, 100))).toEqual([
+      { type: 'gesture-move', a: { x: 100, y: 100 }, b: { x: 250, y: 100 } },
+    ]);
+  });
+
+  it('segundo dedo depois da janela é ignorado e o traço continua', () => {
+    t = 10_000;
+    const m = new InputMachine();
+    m.step(ev('down', 1, 'touch', 100, 100));
+    t += 600;
+    expect(m.step(ev('down', 2, 'touch', 200, 100))).toEqual([]);
+    expect(types(m.step(ev('move', 1, 'touch', 120, 100)))).toEqual(['tool-move']);
+    expect(m.step(ev('move', 2, 'touch', 260, 100))).toEqual([]);
+  });
+
+  it('o dedo que sobra depois do gesto não desenha até todos saírem', () => {
+    t = 10_000;
+    const m = new InputMachine();
+    m.step(ev('down', 1, 'touch', 100, 100));
+    m.step(ev('down', 2, 'touch', 200, 100));
+    expect(m.step(ev('up', 2, 'touch', 200, 100))).toEqual([{ type: 'gesture-end' }]);
+    expect(m.step(ev('move', 1, 'touch', 150, 150))).toEqual([]);
+    expect(m.step(ev('up', 1, 'touch', 150, 150))).toEqual([]);
+    expect(types(m.step(ev('down', 3, 'touch', 10, 10)))).toEqual(['tool-begin']);
+  });
+
+  it('o dedo que sobra e um novo dedo retomam o gesto', () => {
+    t = 10_000;
+    const m = new InputMachine();
+    m.step(ev('down', 1, 'touch', 100, 100));
+    m.step(ev('down', 2, 'touch', 200, 100));
+    m.step(ev('up', 2, 'touch', 200, 100));
+    expect(m.step(ev('down', 3, 'touch', 300, 300))).toEqual([
+      { type: 'gesture-start', a: { x: 100, y: 100 }, b: { x: 300, y: 300 } },
+    ]);
+  });
+
+  it('terceiro dedo é ignorado', () => {
+    t = 10_000;
+    const m = new InputMachine();
+    m.step(ev('down', 1, 'touch', 100, 100));
+    m.step(ev('down', 2, 'touch', 200, 100));
+    expect(m.step(ev('down', 3, 'touch', 300, 100))).toEqual([]);
+    expect(m.step(ev('move', 3, 'touch', 330, 100))).toEqual([]);
+  });
+
+  it('na proteção da palma, dois dedos só viram gesto depois de mexer 10 px', () => {
+    t = 10_000;
+    const m = new InputMachine();
+    m.step(ev('down', 9, 'pen'));
+    m.step(ev('up', 9, 'pen'));
+    t += 500;
+    expect(m.step(ev('down', 1, 'touch', 100, 100))).toEqual([]);
+    expect(m.step(ev('down', 2, 'touch', 200, 100))).toEqual([]);
+    expect(m.step(ev('move', 2, 'touch', 204, 100))).toEqual([]);
+    expect(m.step(ev('move', 2, 'touch', 230, 100))).toEqual([
+      { type: 'gesture-start', a: { x: 100, y: 100 }, b: { x: 230, y: 100 } },
+    ]);
+  });
+
+  it('o Pencil encerra o gesto e desenha', () => {
+    t = 10_000;
+    const m = new InputMachine();
+    m.step(ev('down', 1, 'touch', 100, 100));
+    m.step(ev('down', 2, 'touch', 200, 100));
+    expect(types(m.step(ev('down', 3, 'pen', 50, 50)))).toEqual(['gesture-end', 'tool-begin']);
+    expect(m.step(ev('move', 1, 'touch', 120, 100))).toEqual([]);
+  });
+});
+
+describe('InputMachine: arrastar o papel com o mouse', () => {
+  it('botão do meio arrasta', () => {
+    t = 10_000;
+    const m = new InputMachine();
+    expect(m.step(ev('down', 1, 'mouse', 10, 10, { button: 1 }))).toEqual([
+      { type: 'pan-start', p: { x: 10, y: 10 } },
+    ]);
+    expect(m.step(ev('move', 1, 'mouse', 30, 15))).toEqual([{ type: 'pan-move', p: { x: 30, y: 15 } }]);
+    expect(m.step(ev('up', 1, 'mouse', 30, 15))).toEqual([{ type: 'pan-end' }]);
+  });
+
+  it('espaço + botão esquerdo arrasta em vez de desenhar', () => {
+    t = 10_000;
+    const m = new InputMachine();
+    expect(types(m.step(ev('down', 1, 'mouse', 10, 10, { pan: true })))).toEqual(['pan-start']);
+  });
+});

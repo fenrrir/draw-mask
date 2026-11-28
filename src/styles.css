@@ -15,7 +15,8 @@ body {
   color: var(--ink);
   font-family: system-ui, -apple-system, sans-serif;
   overscroll-behavior: none;
-  touch-action: manipulation;
+  /* nada de zoom de pinça do Safari: a pinça é do papel (a galeria rola com pan-y) */
+  touch-action: none;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -325,6 +326,7 @@ button {
 .gallery-grid {
   flex: 1;
   overflow: auto;
+  touch-action: pan-y;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 16px;

@@ -1,4 +1,4 @@
-import { InputMachine, type Effect, type InputEvent, type PointerKind } from './gestures';
+import { InputMachine, type Effect, type InputEvent, type PointerKind, type Pt } from './gestures';
 import type { ToolPoint } from './tools/types';
 
 export interface InputTarget {
@@ -8,6 +8,28 @@ export interface InputTarget {
   beforeDown?(): void;
   /** ferramenta que recebe o gesto atual */
   tool(): { begin(p: ToolPoint): void; move(ps: ToolPoint[]): void; end(tap: boolean): void; cancel(): void };
+  /** vista do papel: gestos de dois dedos, arraste, roda (pontos em px da tela) */
+  view: {
+    gestureStart(a: Pt, b: Pt): void;
+    gestureMove(a: Pt, b: Pt): void;
+    gestureEnd(): void;
+    panStart(p: Pt): void;
+    panMove(p: Pt): void;
+    panEnd(): void;
+    zoomAround(factor: number, clientX: number, clientY: number): void;
+    scrollBy(dx: number, dy: number): void;
+  };
+}
+
+/** Evento de gesto do Safari (pinça do trackpad no Mac); não está nos tipos do DOM. */
+interface SafariGestureEvent extends UIEvent {
+  scale: number;
+  clientX: number;
+  clientY: number;
+}
+
+function isTyping(e: KeyboardEvent): boolean {
+  return (e.target as Element | null)?.closest?.('input, textarea') != null;
 }
 
 function kindOf(e: PointerEvent): PointerKind {
@@ -20,6 +42,10 @@ function kindOf(e: PointerEvent): PointerKind {
  */
 export class InputRouter {
   private readonly machine = new InputMachine();
+  /** dedos na tela agora: com dedos, os eventos de gesto do Safari são ignorados (o iPad os manda também) */
+  private touchCount = 0;
+  private spaceHeld = false;
+  private safariGestureScale = 0;
 
   constructor(
     private readonly area: HTMLElement,
@@ -30,6 +56,46 @@ export class InputRouter {
     area.addEventListener('pointerup', (e) => this.handle(e, 'up'));
     area.addEventListener('pointercancel', (e) => this.handle(e, 'cancel'));
     area.addEventListener('contextmenu', (e) => e.preventDefault());
+    area.addEventListener('wheel', (e) => this.wheel(e), { passive: false });
+    area.addEventListener('gesturestart', (e) => {
+      e.preventDefault();
+      this.safariGestureScale = 1;
+    });
+    area.addEventListener('gesturechange', (e) => this.safariGesture(e as SafariGestureEvent));
+    area.addEventListener('gestureend', (e) => {
+      e.preventDefault();
+      this.safariGestureScale = 0;
+    });
+    // Espaço apertado: o mouse arrasta o papel.
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && !isTyping(e)) this.spaceHeld = true;
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space') this.spaceHeld = false;
+    });
+    window.addEventListener('blur', () => {
+      this.spaceHeld = false;
+    });
+  }
+
+  /** Mac: ctrl/⌘ + roda (e a pinça do trackpad no Chrome) dá zoom; a roda sozinha arrasta. */
+  private wheel(e: WheelEvent): void {
+    e.preventDefault();
+    if (this.safariGestureScale) return;
+    const unit = e.deltaMode === 1 ? 16 : 1;
+    if (e.ctrlKey || e.metaKey) {
+      this.target.view.zoomAround(Math.exp(-e.deltaY * unit * 0.01), e.clientX, e.clientY);
+    } else {
+      this.target.view.scrollBy(e.deltaX * unit, e.deltaY * unit);
+    }
+  }
+
+  /** Safari no Mac: pinça do trackpad (no iPad, os dedos já são tratados pelos Pointer Events). */
+  private safariGesture(e: SafariGestureEvent): void {
+    e.preventDefault();
+    if (this.touchCount > 0 || !this.safariGestureScale) return;
+    this.target.view.zoomAround(e.scale / this.safariGestureScale, e.clientX, e.clientY);
+    this.safariGestureScale = e.scale;
   }
 
   private handle(e: PointerEvent, type: InputEvent['type']): void {
@@ -44,6 +110,10 @@ export class InputRouter {
       }
     }
     const kind = kindOf(e);
+    if (kind === 'touch') {
+      if (type === 'down') this.touchCount++;
+      else if (type !== 'move') this.touchCount = Math.max(0, this.touchCount - 1);
+    }
     const effects = this.machine.step({
       type,
       id: e.pointerId,
@@ -53,6 +123,7 @@ export class InputRouter {
       t: e.timeStamp,
       button: e.button,
       buttons: e.buttons,
+      pan: this.spaceHeld,
     });
     for (const effect of effects) this.apply(effect, e, kind);
   }
@@ -74,6 +145,24 @@ export class InputRouter {
         break;
       case 'tool-cancel':
         tool.cancel();
+        break;
+      case 'gesture-start':
+        this.target.view.gestureStart(effect.a, effect.b);
+        break;
+      case 'gesture-move':
+        this.target.view.gestureMove(effect.a, effect.b);
+        break;
+      case 'gesture-end':
+        this.target.view.gestureEnd();
+        break;
+      case 'pan-start':
+        this.target.view.panStart(effect.p);
+        break;
+      case 'pan-move':
+        this.target.view.panMove(effect.p);
+        break;
+      case 'pan-end':
+        this.target.view.panEnd();
         break;
     }
   }

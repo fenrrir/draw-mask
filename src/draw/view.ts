@@ -142,13 +142,16 @@ export function clampView(v: ViewState, doc: DocSize, vp: Viewport): ViewState {
   const rotation = snapRotation(v.rotation);
   const fit = fitScale(doc, vp, rotation);
   if (v.scale < fit * SNAP_TO_FIT) return fitView(doc, vp, rotation);
-  const scale = Math.min(MAX_SCALE, v.scale);
-  const { w, h } = extent(doc, rotation);
+  return keepInView({ ...v, rotation, scale: Math.min(MAX_SCALE, v.scale) }, doc, vp);
+}
+
+/** Só não deixa o papel sair da tela; escala e giro ficam como estão (roda do mouse). */
+export function keepInView(v: ViewState, doc: DocSize, vp: Viewport): ViewState {
+  const { w, h } = extent(doc, v.rotation);
   return {
-    scale,
-    rotation,
-    cx: clampAxis(v.cx, scale * w, vp.width),
-    cy: clampAxis(v.cy, scale * h, vp.height),
+    ...v,
+    cx: clampAxis(v.cx, v.scale * w, vp.width),
+    cy: clampAxis(v.cy, v.scale * h, vp.height),
   };
 }
 

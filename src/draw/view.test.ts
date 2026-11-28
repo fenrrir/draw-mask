@@ -7,6 +7,7 @@ import {
   fitScale,
   fitView,
   gestureUpdate,
+  keepInView,
   screenToCanvas,
   snapRotation,
   toScreen,
@@ -134,5 +135,15 @@ describe('view: limites ao soltar', () => {
     const v = clampView({ scale: 10, rotation: deg(84), cx: 450, cy: 350 }, doc, vp);
     expect(v.rotation).toBeCloseTo(deg(90));
     expect(v.scale).toBe(MAX_SCALE);
+  });
+});
+
+describe('view: manter na tela sem encaixar', () => {
+  it('keepInView limita o centro mas não mexe na escala nem no giro', () => {
+    const fit = fitView(doc, vp, 0);
+    const v = keepInView({ ...fit, scale: fit.scale * 1.05, rotation: deg(3), cx: -900, cy: 350 }, doc, vp);
+    expect(v.scale).toBeCloseTo(fit.scale * 1.05);
+    expect(v.rotation).toBeCloseTo(deg(3));
+    expect(v.cx).toBeGreaterThan(0);
   });
 });

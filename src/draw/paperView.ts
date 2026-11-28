@@ -1,16 +1,24 @@
 import {
+  MAX_SCALE,
   clampView,
   cssMatrix,
   fitScale,
   fitView,
+  gestureAngle,
+  gestureUpdate,
+  keepInView,
   screenToCanvas,
   snapRotation,
+  zoomAt,
   type DocSize,
+  type Pt,
   type ViewState,
   type Viewport,
 } from './view';
 
 const ANIM_MS = 160;
+/** O giro com dois dedos só começa depois deste ângulo, para a pinça não girar sem querer. */
+const ROTATE_UNLOCK = (15 * Math.PI) / 180;
 
 /**
  * Aplica a vista (`view.ts`) ao `.paper` como `transform` CSS e converte toques para px do canvas.
@@ -20,12 +28,16 @@ const ANIM_MS = 160;
 export class PaperView {
   /** chamado quando a vista muda (para mostrar ou esconder os botões de zoom) */
   onChange: () => void = () => {};
+  /** girar com dois dedos (só no modo tela cheia) */
+  allowRotate = false;
 
   private view: ViewState = { scale: 1, rotation: 0, cx: 0, cy: 0 };
   private vp: Viewport = { width: 0, height: 0 };
   private areaLeft = 0;
   private areaTop = 0;
   private anim: { from: ViewState; to: ViewState; t0: number; raf: number } | null = null;
+  private gesture: { start: { view: ViewState; p1: Pt; p2: Pt }; rotating: boolean } | null = null;
+  private pan: { view: ViewState; p: Pt } | null = null;
 
   constructor(
     private readonly paper: HTMLElement,
@@ -113,6 +125,81 @@ export class PaperView {
     this.view = this.anim.to;
     this.anim = null;
     this.apply();
+  }
+
+  // Gesto de dois dedos (pontos em px da tela). Livre durante o gesto; encaixa ao soltar.
+  gestureStart(a: Pt, b: Pt): void {
+    this.finishAnimation();
+    this.gesture = { start: { view: this.view, p1: this.toArea(a.x, a.y), p2: this.toArea(b.x, b.y) }, rotating: false };
+  }
+
+  gestureMove(a: Pt, b: Pt): void {
+    const g = this.gesture;
+    if (!g) return;
+    const q1 = this.toArea(a.x, a.y);
+    const q2 = this.toArea(b.x, b.y);
+    if (this.allowRotate && !g.rotating && Math.abs(gestureAngle(g.start.p1, g.start.p2, q1, q2)) > ROTATE_UNLOCK) {
+      // Libera o giro contando o ângulo todo desde o início: um giro de 45° dos dedos já
+      // encaixa em 90° ao soltar. O papel dá um pulinho de 15°, que serve de aviso.
+      g.rotating = true;
+    }
+    const next = gestureUpdate(g.start, q1, q2, g.rotating);
+    const fit = fitScale(this.doc, this.vp, next.rotation);
+    this.set({ ...next, scale: Math.min(MAX_SCALE * 1.5, Math.max(fit * 0.5, next.scale)) });
+  }
+
+  gestureEnd(): void {
+    const start = this.gesture?.start.view;
+    this.gesture = null;
+    const rotation = snapRotation(this.view.rotation);
+    // Girou sem pinçar (escala perto do encaixe de antes): mostra o papel inteiro na nova posição.
+    if (
+      start &&
+      rotation !== snapRotation(start.rotation) &&
+      this.view.scale < fitScale(this.doc, this.vp, start.rotation) * 1.1
+    ) {
+      this.set(fitView(this.doc, this.vp, rotation), true);
+      return;
+    }
+    this.set(clampView(this.view, this.doc, this.vp), true);
+  }
+
+  // Arrastar o papel com o mouse (botão do meio ou espaço).
+  panStart(p: Pt): void {
+    this.finishAnimation();
+    this.pan = { view: this.view, p: this.toArea(p.x, p.y) };
+  }
+
+  panMove(p: Pt): void {
+    if (!this.pan) return;
+    const q = this.toArea(p.x, p.y);
+    const v = this.pan.view;
+    this.set({ ...v, cx: v.cx + q.x - this.pan.p.x, cy: v.cy + q.y - this.pan.p.y });
+  }
+
+  panEnd(): void {
+    this.pan = null;
+    this.set(clampView(this.view, this.doc, this.vp), true);
+  }
+
+  /** Zoom em volta de um ponto da tela (roda do mouse, pinça do trackpad), sem encaixar. */
+  zoomAround(factor: number, clientX: number, clientY: number): void {
+    this.finishAnimation();
+    const p = this.toArea(clientX, clientY);
+    const min = fitScale(this.doc, this.vp, this.view.rotation);
+    this.set(keepInView(zoomAt(this.view, factor, p.x, p.y, { min, max: MAX_SCALE }), this.doc, this.vp));
+  }
+
+  /** Zoom em volta do centro da área (teclas + e −). */
+  zoomBy(factor: number): void {
+    const r = this.area.getBoundingClientRect();
+    this.zoomAround(factor, r.left + r.width / 2, r.top + r.height / 2);
+  }
+
+  /** Arrasta o papel (roda do mouse sem modificador). */
+  scrollBy(dx: number, dy: number): void {
+    this.finishAnimation();
+    this.set(keepInView({ ...this.view, cx: this.view.cx - dx, cy: this.view.cy - dy }, this.doc, this.vp));
   }
 
   /** Gira o papel 90° no sentido horário e mostra ele inteiro. */

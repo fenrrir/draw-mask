@@ -117,6 +117,7 @@ async function boot(): Promise<void> {
     screenToCanvas: (clientX, clientY) => paperView.screenToCanvas(clientX, clientY),
     beforeDown: () => paperView.finishAnimation(),
     tool: () => tools.tool,
+    view: paperView,
   });
   // ↻ só em tela cheia (CSS); 🔍 só quando há zoom.
   ui.btnRotate.addEventListener('click', () => paperView.rotate90());
@@ -229,6 +230,7 @@ async function boot(): Promise<void> {
     toolbar.setDrawMode(mode === 'draw');
     layout();
     // O giro do papel é só do modo tela cheia.
+    paperView.allowRotate = mode === 'draw';
     if (mode !== 'draw') paperView.resetAll();
     if (mode === 'draw' || document.hidden) loop.stop();
     else loop.start();
@@ -239,6 +241,25 @@ async function boot(): Promise<void> {
     save: () => void save(),
     gallery: () => void openGallery(),
     toggleDrawMode: () => setMode(mode === 'draw' ? 'split' : 'draw'),
+  });
+  // Teclado (Mac): + e − dão zoom, 0 mostra o papel inteiro, r gira (tela cheia), ⌘Z desfaz.
+  window.addEventListener('keydown', (e) => {
+    if ((e.target as Element | null)?.closest?.('input, textarea')) return;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      tools.cancel();
+      board.undo();
+    } else if (e.metaKey || e.ctrlKey || e.altKey) {
+      return;
+    } else if (e.key === '+' || e.key === '=') {
+      paperView.zoomBy(1.25);
+    } else if (e.key === '-') {
+      paperView.zoomBy(0.8);
+    } else if (e.key === '0') {
+      paperView.resetZoom();
+    } else if (e.key === 'r' && mode === 'draw') {
+      paperView.rotate90();
+    }
   });
   // Em segundo plano, nada de câmera nem render.
   document.addEventListener('visibilitychange', () => {
@@ -302,7 +323,9 @@ function describeError(err: unknown): string {
 }
 
 // Impede o zoom por pinça do Safari no app inteiro.
-document.addEventListener('gesturestart', (e) => e.preventDefault());
+for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+  document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+}
 
 let failed = false;
 ui.btnStart.addEventListener('click', () => {
