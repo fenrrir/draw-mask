@@ -35,11 +35,12 @@ function pixels(): ImageData {
   return cv.getContext('2d')!.getImageData(0, 0, cv.width, cv.height);
 }
 
-/** Converte px do canvas de desenho para px da tela (sem giro; com giro, use `screen: true`). */
+/** Converte px do canvas de desenho para px da tela, pela matriz do papel (vale com giro). */
 function canvasToScreen([x, y]: Pt): Pt {
-  const cv = drawCanvas();
-  const r = cv.getBoundingClientRect();
-  return [r.left + (x * r.width) / cv.width, r.top + (y * r.height) / cv.height];
+  const paper = document.getElementById('paper')!;
+  const p = new DOMMatrix(getComputedStyle(paper).transform).transformPoint({ x, y });
+  const a = document.getElementById('molde-area')!.getBoundingClientRect();
+  return [a.left + p.x, a.top + p.y];
 }
 
 function pointer(type: string, [x, y]: Pt, o: Required<DragOptions>, buttons: number): void {

@@ -7,6 +7,7 @@ import { drawMolde, makeMoldeSpec, type MoldeSpec } from './draw/molde';
 import { DrawingBoard, canvasToBlob } from './draw/board';
 import { ToolController } from './draw/tools/controller';
 import { InputRouter } from './draw/input';
+import { PaperView } from './draw/paperView';
 import { Toolbar } from './ui/toolbar';
 import { startCamera } from './camera';
 import { createTracker } from './ar/tracker';
@@ -37,6 +38,8 @@ const ui = {
   colors: el('colors'),
   tools: el('tools'),
   moldeArea: el('molde-area'),
+  btnRotate: el<HTMLButtonElement>('btn-rotate'),
+  btnZoomReset: el<HTMLButtonElement>('btn-zoom-reset'),
   paper: el('paper'),
   moldeCanvas: el<HTMLCanvasElement>('molde-canvas'),
   drawCanvas: el<HTMLCanvasElement>('draw-canvas'),
@@ -109,13 +112,16 @@ async function boot(): Promise<void> {
   drawMolde(ui.moldeCanvas, spec, model, metrics);
   const board = new DrawingBoard(ui.drawCanvas, spec.W, spec.H);
   const tools = new ToolController(board);
+  const paperView = new PaperView(ui.paper, ui.moldeArea, { W: spec.W, H: spec.H });
   new InputRouter(ui.moldeArea, {
-    screenToCanvas(clientX, clientY) {
-      const r = ui.drawCanvas.getBoundingClientRect();
-      return { x: ((clientX - r.left) * spec.W) / r.width, y: ((clientY - r.top) * spec.H) / r.height };
-    },
+    screenToCanvas: (clientX, clientY) => paperView.screenToCanvas(clientX, clientY),
+    beforeDown: () => paperView.finishAnimation(),
     tool: () => tools.tool,
   });
+  // ↻ só em tela cheia (CSS); 🔍 só quando há zoom.
+  ui.btnRotate.addEventListener('click', () => paperView.rotate90());
+  ui.btnZoomReset.addEventListener('click', () => paperView.resetZoom());
+  paperView.onChange = () => ui.btnZoomReset.classList.toggle('hidden', !paperView.zoomed);
 
   // 2. Câmera e rastreador em paralelo.
   const [, tracker] = await Promise.all([startCamera(ui.video), createTracker()]);
@@ -222,6 +228,8 @@ async function boot(): Promise<void> {
     ui.btnFull.classList.toggle('selected', mode === 'mirror');
     toolbar.setDrawMode(mode === 'draw');
     layout();
+    // O giro do papel é só do modo tela cheia.
+    if (mode !== 'draw') paperView.resetAll();
     if (mode === 'draw' || document.hidden) loop.stop();
     else loop.start();
   };
@@ -240,7 +248,7 @@ async function boot(): Promise<void> {
 
   // 5. Layout: molde e palco do espelho mantêm a proporção do canvas e do vídeo.
   const layout = () => {
-    fit(ui.paper, ui.moldeArea, spec.W / spec.H);
+    paperView.setViewport(ui.moldeArea.clientWidth, ui.moldeArea.clientHeight);
     const v = ui.video;
     const aspect = v.videoWidth > 0 && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 4 / 3;
     const { w, h } = fit(ui.stage, ui.mirrorArea, aspect);

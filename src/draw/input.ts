@@ -4,6 +4,8 @@ import type { ToolPoint } from './tools/types';
 export interface InputTarget {
   /** converte um ponto da tela (clientX/clientY) para px do canvas de desenho */
   screenToCanvas(clientX: number, clientY: number): { x: number; y: number };
+  /** chamado antes de um toque começar (para terminar a animação da vista) */
+  beforeDown?(): void;
   /** ferramenta que recebe o gesto atual */
   tool(): { begin(p: ToolPoint): void; move(ps: ToolPoint[]): void; end(tap: boolean): void; cancel(): void };
 }
@@ -34,6 +36,7 @@ export class InputRouter {
     if (type === 'down') {
       if ((e.target as Element).closest('button, input, textarea, .popover')) return;
       e.preventDefault();
+      this.target.beforeDown?.();
       try {
         this.area.setPointerCapture(e.pointerId);
       } catch {

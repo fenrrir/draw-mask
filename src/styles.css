@@ -129,10 +129,17 @@ body {
   justify-content: center;
 }
 
-/* Molde + desenho: dois canvas empilhados, tamanho definido em JS. */
+/*
+ * Molde + desenho: dois canvas empilhados no tamanho do canvas (1000 × 1200). A vista (zoom, giro e
+ * posição) é um transform calculado em JS, a partir do canto da área (src/draw/paperView.ts).
+ */
 .paper {
-  position: relative;
-  border-radius: 12px;
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  border-radius: 20px;
   background: #fff;
   box-shadow: var(--shadow);
   overflow: hidden;
@@ -146,6 +153,20 @@ body {
 /* A área toda recebe os toques: traços podem começar na margem do papel. */
 #molde-area {
   touch-action: none;
+  overflow: hidden;
+}
+
+/* Botões da vista, num canto do papel: 🔍 (com zoom) e ↻ (só em tela cheia). */
+.view-buttons {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+}
+.app:not(.full-draw) #btn-rotate {
+  display: none;
 }
 
 /* Espelho: vídeo + WebGL com a mesma proporção, espelhados juntos. */
