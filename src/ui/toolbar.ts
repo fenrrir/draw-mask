@@ -85,6 +85,7 @@ export class Toolbar {
     const toolDefs: [ToolId, string, string][] = [
       ['brush', '✏️', 'Pincel'],
       ['eraser', '🧽', 'Borracha'],
+      ['fill', '🪣', 'Balde'],
     ];
     for (const [id, label, aria] of toolDefs) {
       const b = toolButton(label, aria);

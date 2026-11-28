@@ -1,7 +1,7 @@
 import type { PointerKind } from '../gestures';
 import type { ShapeKind } from '../shapes';
 
-export type ToolId = 'brush' | 'eraser' | 'shape';
+export type ToolId = 'brush' | 'eraser' | 'fill' | 'shape';
 
 /** Estilo compartilhado pelas ferramentas. */
 export interface StyleState {

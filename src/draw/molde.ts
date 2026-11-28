@@ -1,6 +1,7 @@
 import { FaceLandmarker } from '@mediapipe/tasks-vision';
 import type { CanonicalModel, HeadMetrics } from '../canonical';
 import { LM } from '../canonical';
+import { REGION, edgesToLoops, polygonArea, type Pt } from './regions';
 
 /**
  * O molde é a vista frontal do modelo canônico, espelhada (a criança se vê num espelho).
@@ -96,4 +97,32 @@ export function drawMolde(
   ctx.beginPath();
   ctx.ellipse(center.px, center.py, rx, ry, 0, Math.PI, 2 * Math.PI);
   ctx.stroke();
+}
+
+/**
+ * Contornos do molde para o balde, em px do canvas e na ordem de pintura: pele (oval do rosto),
+ * olhos, lábios (laço de fora da boca) e boca (laço de dentro).
+ */
+export function templateLoops(model: CanonicalModel, spec: MoldeSpec): { label: number; points: Pt[] }[] {
+  const toPts = (loop: number[]) =>
+    loop.map((i) => {
+      const p = model.point(i);
+      const { px, py } = toCanvas(spec, p.x, p.y);
+      return { x: px, y: py };
+    });
+  const oval = edgesToLoops(FaceLandmarker.FACE_LANDMARKS_FACE_OVAL).map(toPts);
+  const eyes = [
+    ...edgesToLoops(FaceLandmarker.FACE_LANDMARKS_LEFT_EYE),
+    ...edgesToLoops(FaceLandmarker.FACE_LANDMARKS_RIGHT_EYE),
+  ].map(toPts);
+  // A boca tem dois laços: o maior é o de fora (lábios), o menor é a abertura.
+  const lips = edgesToLoops(FaceLandmarker.FACE_LANDMARKS_LIPS)
+    .map(toPts)
+    .sort((a, b) => polygonArea(b) - polygonArea(a));
+  return [
+    ...oval.map((points) => ({ label: REGION.skin, points })),
+    ...eyes.map((points) => ({ label: REGION.eye, points })),
+    { label: REGION.lips, points: lips[0] },
+    { label: REGION.mouth, points: lips[1] },
+  ];
 }

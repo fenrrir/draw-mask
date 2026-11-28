@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { registerSW } from 'virtual:pwa-register';
 import { config, OBJ_URL } from './config';
 import { headMetrics, loadCanonical } from './canonical';
-import { drawMolde, makeMoldeSpec, type MoldeSpec } from './draw/molde';
+import { drawMolde, makeMoldeSpec, templateLoops, type MoldeSpec } from './draw/molde';
+import { buildRegionMap } from './draw/regions';
 import { DrawingBoard, canvasToBlob } from './draw/board';
 import { ToolController } from './draw/tools/controller';
 import { InputRouter } from './draw/input';
@@ -112,7 +113,8 @@ async function boot(): Promise<void> {
   const spec = makeMoldeSpec(metrics);
   drawMolde(ui.moldeCanvas, spec, model, metrics);
   const board = new DrawingBoard(ui.drawCanvas, spec.W, spec.H);
-  const tools = new ToolController(board, ui.previewCanvas);
+  const regions = buildRegionMap(spec.W, spec.H, templateLoops(model, spec));
+  const tools = new ToolController(board, ui.previewCanvas, regions);
   const paperView = new PaperView(ui.paper, ui.moldeArea, { W: spec.W, H: spec.H });
   new InputRouter(ui.moldeArea, {
     screenToCanvas: (clientX, clientY) => paperView.screenToCanvas(clientX, clientY),
