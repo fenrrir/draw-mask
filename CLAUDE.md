@@ -1,6 +1,7 @@
 # DrawMask: contexto para continuar o trabalho
 
 Responda em português. Este arquivo descreve o estado do projeto em 28/11/2026 e o que falta.
+O trabalho do modo de desenho está na branch `feat/desenho` (ainda não juntada na `main`).
 A especificação completa está no doc "Desenho no rosto — implementação nível 2 (navegador)":
 https://claude.ai/artifact/9GR2avtgjt4N6jMKixB3UV
 
@@ -49,13 +50,33 @@ traço: qualquer coisa que o Canvas 2D desenhar aparece no rosto.
   óculos, não o crânio: medido no modelo, a elipsoide fica ≥ 0,5 cm atrás da pele no rosto todo.
 - O overlay de fps foi para dentro do painel do espelho, com `pointer-events: none`: antes ele cobria
   os botões ✨ e ✖️ da galeria e da foto no modo debug.
+- **Modo de desenho melhorado (28/11/2026, branch `feat/desenho`),** conferido no Chromium com a câmera
+  falsa e com testes Vitest (71):
+  - **Tela cheia** (⛶ na barra; 🪞 volta). O espelho some e o laço da câmera para (sem detect, sem
+    render, vídeo pausado, câmera aberta). O laço também para com o app em segundo plano.
+  - **Girar o papel** só em tela cheia: ↻ ou dois dedos (o giro só começa depois de 15° e encaixa em
+    90° ao soltar). Deitado, o papel de lado cresce de 0,55 para 0,79 px por px.
+  - **Zoom e arraste:** pinça e dois dedos no iPad; no Mac, ctrl/⌘ + roda e a pinça do trackpad dão
+    zoom, a roda ou espaço/botão do meio arrastam; teclas `+ − 0 r ⌘Z`. 🔍 volta ao papel inteiro.
+  - **Espessura livre** de 3 a 80 px (cunha no popover do ●), com prévia no tamanho real na tela.
+  - **Cor:** 9 cores rápidas + `<input type="color">` nativo (bolinha de arco-íris).
+  - **Formas** (círculo, elipse, quadrado, retângulo, triângulo, estrela, coração, linha), do centro
+    para fora, cheias ou contorno, com prévia num canvas que nunca vai para o rosto.
+  - **Balde** com regiões do molde: num ponto vazio, pinta só a pele, só um olho, só os lábios etc.;
+    num ponto já pintado, valem os traços. 7 a 26 ms no Mac.
+  - **Texto** (🔤): toque no papel, barra de digitação no alto, prévia, arrastar move, ✅ grava.
+  - Bugs corrigidos: palma antes do Pencil travava o Pencil; botões direito e do meio do mouse
+    desenhavam; o Safari dava zoom de pinça na página.
 
 **Ainda não feito ou não testado**
 
 - Tremor e atraso da suavização com o rosto: as capturas não mostram; falta a impressão de quem testou.
 - O 📤 Compartilhar não foi clicado (o Chromium do painel não tem `navigator.share`, então cairia no
   download).
-- Nada foi testado no iPad.
+- Nada foi testado no iPad. Das ferramentas novas, só o iPad responde: pinça e giro com os dedos, palma
+  apoiada durante gestos, o seletor de cor do iOS (e se ele manda `input` ao vivo), o teclado abrindo
+  no toque do 🔤, emojis no texto e o tempo do balde.
+- As ferramentas novas ainda não foram vistas no rosto (formas, balde e texto no espelho).
 - Se a câmera falhar, o app fica parado na tela do ▶️. O molde e o desenho poderiam funcionar sem
   câmera, mas hoje o `boot()` para no primeiro erro.
 
@@ -67,7 +88,15 @@ npm run fetch-models   # baixa face_landmarker.task (o OBJ já está na pasta)
 npm run dev            # http://localhost:5173 — no Mac, localhost é contexto seguro e a câmera funciona
 npm run dev:ipad       # HTTPS autoassinado + --host, para o iPad abrir https://<ip-do-mac>:5173
 npm run build          # tsc --noEmit && vite build
+npm test               # Vitest (lógica pura do desenho: entrada, vista, formas, regiões, balde, texto)
 ```
+
+Para testar sem câmera (por exemplo, no painel de navegador do app Claude, que bloqueia a câmera):
+`http://localhost:5173/?fakecam=1` troca a câmera por um canvas e expõe `window.__dm` (`ink`, `px`,
+`drag`, `pointer`, `canvasToScreen`) para conferir pixels e simular toques. Só existe no `npm run dev`
+(`src/dev/testkit.ts`). O Vite 8 não deixa dois servidores de dev no mesmo projeto: com o `dev:ipad`
+rodando, a configuração `dev-teste` do `.claude/launch.json` sobe outro na porta 5175 com
+`--bypass-lock`.
 
 No iPad, o Safari mostra um aviso de certificado no `dev:ipad`; é preciso aceitar para a câmera
 funcionar. A tela inicial mostra um botão ▶️, que liga a câmera e carrega o modelo.
@@ -83,6 +112,7 @@ funcionar. A tela inicial mostra um botão ▶️, que liga a câmera e carrega 
 | `?occ=0.95` | 1 | Escala do oclusor (rosto de criança é menor que o canônico) |
 | `?mc=1&beta=0.05` | 1 / 0.05 | One Euro da posição: corte mínimo (Hz) e beta |
 | `?cpu=1` | GPU | Força o delegate CPU do MediaPipe |
+| `?fakecam=1` | desligado | Só no dev: câmera falsa e helpers de teste em `window.__dm` |
 
 O botão 🐞 no canto do espelho também liga e desliga o modo debug.
 
@@ -96,7 +126,10 @@ O botão 🐞 no canto do espelho também liga e desliga o modo debug.
 4. **iPad.** `npm run dev:ipad` e abrir no Safari. Testar a câmera, o Apple Pencil (pressão e palma
    da mão), o desempenho (meta: 30 fps, ver o overlay do debug), o layout em retrato (o vídeo da
    câmera pode vir em pé) e a instalação por Compartilhar → Adicionar à Tela de Início, com a câmera
-   funcionando no app instalado.
+   funcionando no app instalado. Das ferramentas novas: pinça e giro com os dedos, Pencil com a palma
+   durante gestos, o seletor de cor do iOS, o teclado do 🔤 e o tempo do balde.
+5. **Ferramentas novas no rosto** (Mac): formas, balde e texto no espelho, legíveis e no lugar.
+6. Juntar a branch `feat/desenho` na `main`.
 
 ## Arquivos
 
@@ -106,8 +139,21 @@ O botão 🐞 no canto do espelho também liga e desliga o modo debug.
 | `src/config.ts` | Parâmetros de URL e caminhos de modelo, OBJ e WASM |
 | `src/canonical.ts` | Parser do OBJ, pontos de referência (`LM`) e medidas da cabeça (`headMetrics`) |
 | `src/camera.ts` | `getUserMedia` com a câmera frontal em 1280×720 |
-| `src/draw/molde.ts` | Especificação do molde, conversões molde ↔ canônico e desenho das guias |
-| `src/draw/brush.ts` | Canvas de desenho: Pointer Events, pressão, palma, borracha, desfazer |
+| `src/draw/molde.ts` | Especificação do molde, conversões molde ↔ canônico, guias e `templateLoops` (balde) |
+| `src/draw/board.ts` | O documento: canvas de desenho (a textura) e desfazer (`begin`/`abort`/`undo`) |
+| `src/draw/gestures.ts` | Máquina de estados da entrada (pura): traço, palma, Pencil, dois dedos, arraste |
+| `src/draw/input.ts` | `InputRouter`: Pointer Events, roda, gestos do Safari e espaço → ferramentas e vista |
+| `src/draw/view.ts` | Vista do papel (pura): matriz, inversa, encaixe, zoom, gesto, limites |
+| `src/draw/paperView.ts` | Aplica a vista no `.paper` (transform CSS), anima e trata gestos, roda e ↻ |
+| `src/draw/tools/` | `controller` (estilo e ferramenta ativa), `brush`, `shape`, `fill`, `text` |
+| `src/draw/shapes.ts` | Geometria das formas (pura) e `traceShape` |
+| `src/draw/regions.ts` | Laços e rasterização das regiões do molde (pura) |
+| `src/draw/fill.ts` | Balde (puro): varredura com tolerância, regiões, borda misturada |
+| `src/draw/text.ts` | Layout do texto (puro) |
+| `src/ui/toolbar.ts` | Barras de cores e ferramentas, popovers de espessura e formas, input de cor |
+| `src/ui/popover.ts`, `sizeSlider.ts`, `sizeScale.ts`, `textBar.ts` | Popover, cunha da espessura, escala log, barra do texto |
+| `src/ar/loop.ts` | Laço do espelho (detect, suavização, textura, render) com `start`/`stop` |
+| `src/dev/testkit.ts` | Só no dev (`?fakecam=1`): câmera falsa e helpers de teste |
 | `src/ar/tracker.ts` | FaceLandmarker (modo VIDEO, matriz de pose), fallback de GPU e de modelo remoto |
 | `src/ar/smoothing.ts` | One Euro (implementação própria) e `PoseSmoother` (slerp adaptativo na rotação) |
 | `src/ar/scene.ts` | Renderer, câmera 63° na origem olhando para −Z, grupo `head` |
@@ -135,7 +181,19 @@ O botão 🐞 no canto do espelho também liga e desliga o modo debug.
 - **Suavização:** quando o rosto volta depois de mais de 500 ms sumido, o filtro reinicia na pose
   nova, para o desenho não "deslizar". Sem rosto por 150 ms, o desenho some com fade.
 - **Textura:** reenviada para a GPU no máximo a cada 50 ms enquanto ela desenha.
-- **Desfazer:** 10 cópias do canvas (~4,8 MB cada). Mais que isso pesa no iPad.
+- **Desfazer:** 10 cópias do canvas (~4,8 MB cada). Mais que isso pesa no iPad. Pincel, forma, balde,
+  texto e apagar tudo são uma entrada cada; zoom, giro, cor e ferramenta não entram.
+- **Entrada:** o Pencil sempre desenha e desfaz um traço de dedo com menos de 500 ms (era a palma);
+  dedo sozinho não desenha por 3 s depois do Pencil; segundo dedo em até 350 ms cancela o traço e vira
+  gesto (depois disso é ignorado); o dedo que sobra de um gesto não desenha. Regras e testes em
+  `gestures.ts`.
+- **Vista:** o canvas continua com 1000 × 1200 (é a textura); zoom e giro só mudam a vista, até 3 px
+  CSS por px do canvas. A animação é em JS (não transição CSS) para o toque bater com a tela; um toque
+  durante a animação pula para o fim.
+- **Balde:** regiões do molde só valem num ponto vazio (alfa < 128); tolerância 40 em cores
+  pré-multiplicadas; cresce 2 px sobre bordas com tinta e mistura (sem halo).
+- **Texto e formas** ficam em pé no papel (e no rosto), mesmo com o papel girado; letra = 3 × a
+  espessura, mínimo 24 px; fonte do sistema (offline).
 - **Foto:** a prévia abre num overlay, e o 📤 chama `navigator.share` num toque novo, porque o Safari
   recusa o compartilhamento depois de operações assíncronas.
 - **Versões:** `@mediapipe/tasks-vision` fixado em 1.2.3 (a 1.3 ainda está em RC), three 0.187,
