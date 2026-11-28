@@ -1,11 +1,10 @@
 import type { ToolController } from '../draw/tools/controller';
 import type { ToolId } from '../draw/tools/types';
-import { closePopover, openPopover } from './popover';
+import { openPopover } from './popover';
+import { sizeSlider } from './sizeSlider';
 
 /** 8 cores fortes + branco (para desenhar sobre cabelo escuro). */
 const COLORS = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#ec407a', '#212121', '#ffffff'];
-/** Espessuras em px do canvas de desenho (33 px ≈ 1 cm no rosto). */
-const SIZES = [8, 18, 36];
 
 export interface ToolbarActions {
   undo(): void;
@@ -28,6 +27,8 @@ export function toolButton(label: string, aria: string): HTMLButtonElement {
  * fica no CSS, conforme o modo e a orientação.
  */
 export class Toolbar {
+  /** px da tela por px do canvas, para a prévia da espessura mostrar o tamanho real */
+  screenScale: () => number = () => 1;
   private readonly swatches: HTMLButtonElement[] = [];
   private readonly toolButtons = new Map<ToolId, HTMLButtonElement>();
   private readonly sizeButton: HTMLButtonElement;
@@ -96,24 +97,15 @@ export class Toolbar {
   }
 
   private openSizes(): void {
-    const box = document.createElement('div');
-    box.className = 'size-options';
-    SIZES.forEach((size, i) => {
-      const b = toolButton('', `Tamanho ${i + 1}`);
-      const dot = document.createElement('span');
-      dot.className = 'size-dot';
-      const d = 8 + i * 8;
-      dot.style.width = `${d}px`;
-      dot.style.height = `${d}px`;
-      b.append(dot);
-      b.classList.toggle('selected', size === this.tools.style.size);
-      b.addEventListener('click', () => {
-        this.tools.setStyle({ size });
-        closePopover();
-      });
-      box.append(b);
+    const eraser = this.tools.current === 'eraser';
+    const slider = sizeSlider({
+      size: this.tools.style.size,
+      color: eraser ? '#bbb' : this.tools.style.color,
+      // a borracha apaga 1,6× mais largo que o pincel
+      screenScale: this.screenScale() * (eraser ? 1.6 : 1),
+      onInput: (size) => this.tools.setStyle({ size }),
     });
-    openPopover(this.sizeButton, box);
+    openPopover(this.sizeButton, slider);
   }
 
   private refresh(): void {

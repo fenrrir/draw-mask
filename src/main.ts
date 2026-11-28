@@ -242,6 +242,7 @@ async function boot(): Promise<void> {
     gallery: () => void openGallery(),
     toggleDrawMode: () => setMode(mode === 'draw' ? 'split' : 'draw'),
   });
+  toolbar.screenScale = () => paperView.state.scale;
   // Teclado (Mac): + e − dão zoom, 0 mostra o papel inteiro, r gira (tela cheia), ⌘Z desfaz.
   window.addEventListener('keydown', (e) => {
     if ((e.target as Element | null)?.closest?.('input, textarea')) return;
