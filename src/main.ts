@@ -37,7 +37,6 @@ function el<T extends HTMLElement = HTMLElement>(id: string): T {
 
 const ui = {
   app: el('app'),
-  colors: el('colors'),
   tools: el('tools'),
   moldeArea: el('molde-area'),
   btnRotate: el<HTMLButtonElement>('btn-rotate'),
@@ -239,7 +238,7 @@ async function boot(): Promise<void> {
     if (mode === 'draw' || document.hidden) loop.stop();
     else loop.start();
   };
-  const toolbar = new Toolbar(ui.colors, ui.tools, tools, {
+  const toolbar = new Toolbar(ui.tools, tools, {
     undo: () => board.undo(),
     clear: () => board.clear(),
     save: () => void save(),

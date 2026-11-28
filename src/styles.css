@@ -73,33 +73,41 @@ body {
 }
 
 /*
- * Molde: grade com a barra de cores, a de ferramentas e a área do papel.
- * Deitado: cores em cima e ferramentas numa coluna à esquerda (em tela cheia, cores à direita).
- * Em pé: cores em cima e ferramentas embaixo.
+ * Molde: grade com a barra de ferramentas e a área do papel.
+ * Deitado: ferramentas numa coluna à esquerda. Em pé: ferramentas embaixo.
  */
 .molde-panel {
   display: grid;
-  grid-template-areas:
-    'colors colors'
-    'tools area';
-  /* minmax(0, …): o conteúdo das barras nunca estica o painel além da tela */
+  grid-template-areas: 'tools area';
+  /* minmax(0, …): o conteúdo da barra nunca estica o painel além da tela */
   grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
-}
-#colors {
-  grid-area: colors;
+  grid-template-rows: minmax(0, 1fr);
 }
 #tools {
   grid-area: tools;
   flex-direction: column;
   align-content: center;
+  /* cabem botões de 56 px (mais o padding de 8 px de cada lado) */
+  min-width: 56px;
 }
 #molde-area {
   grid-area: area;
 }
+@media (orientation: portrait) {
+  .molde-panel {
+    grid-template-areas:
+      'area'
+      'tools';
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  #tools {
+    flex-direction: row;
+  }
+}
 
 /*
- * Barras do molde: uma linha (ou coluna) só. Em tela pequena, os botões encolhem até 40 px em vez
+ * Barra do molde: uma linha (ou coluna) só. Em tela pequena, os botões encolhem até 40 px em vez
  * de quebrar linha (a quebra empurrava o papel e os últimos botões para fora da tela no iPad).
  */
 .molde-panel .bar {
@@ -108,13 +116,7 @@ body {
   min-width: 0;
   min-height: 0;
 }
-/* Barras em coluna: cabem botões de 56 px (mais o padding de 8 px de cada lado). */
-#tools,
-.app.full-draw #colors {
-  min-width: 56px;
-}
 .molde-panel .bar > .tool,
-.molde-panel .bar > .swatch,
 .molde-panel .bar > .color-pick {
   box-sizing: border-box;
   flex: 0 1 56px;
@@ -123,30 +125,6 @@ body {
   min-width: 40px;
   min-height: 40px;
   aspect-ratio: 1;
-}
-.app.full-draw .molde-panel {
-  grid-template-areas: 'tools area colors';
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-rows: minmax(0, 1fr);
-}
-.app.full-draw #colors {
-  flex-direction: column;
-  align-content: center;
-}
-@media (orientation: portrait) {
-  .molde-panel,
-  .app.full-draw .molde-panel {
-    grid-template-areas:
-      'colors'
-      'area'
-      'tools';
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto;
-  }
-  #tools,
-  .app.full-draw #colors {
-    flex-direction: row;
-  }
 }
 
 .area {
@@ -263,51 +241,37 @@ button {
   transform: scale(0.94);
 }
 
-.swatch {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  border: 3px solid #fff;
-  box-shadow: var(--shadow);
-  padding: 0;
-}
-.swatch.selected,
-.color-pick.selected {
-  outline: 4px solid var(--ink);
-  outline-offset: 2px;
-}
-
-/* Mais cores: input de cor nativo com anel de arco-íris; mostra a cor escolhida no meio. */
+/*
+ * Cor: anel de arco-íris com a cor atual no meio, desenhado pelo app. O input de cor nativo fica
+ * por cima, invisível (opacity 0, não display:none), e recebe o toque que abre o seletor do iOS.
+ */
 .color-pick {
   position: relative;
-  flex: none;
-  width: 52px;
-  height: 52px;
-  box-sizing: border-box;
+  display: block;
   padding: 5px;
   border-radius: 50%;
   background: conic-gradient(#e53935, #fdd835, #43a047, #00bcd4, #1e88e5, #8e24aa, #e53935);
   box-shadow: var(--shadow);
+  cursor: pointer;
 }
-.color-pick input {
+.color-dot {
   display: block;
   width: 100%;
   height: 100%;
   box-sizing: border-box;
-  padding: 0;
   border: 3px solid #fff;
   border-radius: 50%;
-  background: none;
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
 }
-.color-pick input::-webkit-color-swatch-wrapper {
+.color-pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
   padding: 0;
-}
-.color-pick input::-webkit-color-swatch {
-  border: none;
-  border-radius: 50%;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 
 .size-dot {

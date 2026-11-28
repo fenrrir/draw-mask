@@ -17,7 +17,6 @@ const SHAPE_NAMES: Record<ShapeKind, string> = {
   line: 'Linha',
 };
 
-const COLORS = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#ec407a', '#212121', '#ffffff'];
 
 export interface ToolbarActions {
   undo(): void;
@@ -42,9 +41,10 @@ export function toolButton(label: string, aria: string): HTMLButtonElement {
 export class Toolbar {
   /** px da tela por px do canvas, para a prévia da espessura mostrar o tamanho real */
   screenScale: () => number = () => 1;
-  private readonly swatches: HTMLButtonElement[] = [];
   private readonly colorInput: HTMLInputElement;
-  private readonly colorPick: HTMLLabelElement;
+  private readonly colorDot: HTMLSpanElement;
+  /** o ícone da forma só é redesenhado quando muda (cada um é um canvas novo) */
+  private shapeIconKey = '';
   private readonly toolButtons = new Map<ToolId, HTMLButtonElement>();
   private readonly sizeButton: HTMLButtonElement;
   private readonly shapeButton: HTMLButtonElement;
@@ -52,35 +52,25 @@ export class Toolbar {
   private readonly drawModeButton: HTMLButtonElement;
 
   constructor(
-    colorsBar: HTMLElement,
     toolsBar: HTMLElement,
     private readonly tools: ToolController,
     actions: ToolbarActions,
   ) {
-    for (const color of COLORS) {
-      const b = document.createElement('button');
-      b.className = 'swatch';
-      b.style.background = color;
-      b.dataset.color = color;
-      b.setAttribute('aria-label', `Cor ${color}`);
-      b.addEventListener('click', () => this.pickColor(color));
-      this.swatches.push(b);
-      colorsBar.append(b);
-    }
-
-    // Mais cores: o seletor do sistema (no iPad, o do iOS). O toque precisa cair no próprio input,
-    // visível, para o iOS abrir o seletor (nada de display:none nem click() por código).
-    this.colorPick = document.createElement('label');
-    this.colorPick.className = 'color-pick';
+    // Cor: o seletor do sistema (no iPad, o do iOS). A bolinha é desenhada pelo app; o input fica
+    // invisível por cima dela e recebe o toque (o iOS só abre o seletor com toque no próprio input,
+    // e a aparência nativa dele sai oval). Nada de display:none nem click() por código.
+    const colorPick = document.createElement('label');
+    colorPick.className = 'color-pick';
+    this.colorDot = document.createElement('span');
+    this.colorDot.className = 'color-dot';
     this.colorInput = document.createElement('input');
     this.colorInput.type = 'color';
-    this.colorInput.setAttribute('aria-label', 'Mais cores');
+    this.colorInput.setAttribute('aria-label', 'Cor');
     this.colorInput.value = tools.style.color;
     const fromInput = () => this.pickColor(this.colorInput.value);
     this.colorInput.addEventListener('input', fromInput);
     this.colorInput.addEventListener('change', fromInput);
-    this.colorPick.append(this.colorInput);
-    colorsBar.append(this.colorPick);
+    colorPick.append(this.colorDot, this.colorInput);
 
     const toolDefs: [ToolId, string, string][] = [
       ['brush', '✏️', 'Pincel'],
@@ -124,7 +114,7 @@ export class Toolbar {
     gallery.addEventListener('click', () => actions.gallery());
     this.drawModeButton = toolButton('⛶', 'Desenho em tela cheia');
     this.drawModeButton.addEventListener('click', () => actions.toggleDrawMode());
-    toolsBar.append(this.sizeButton, undo, clear, save, gallery, this.drawModeButton);
+    toolsBar.append(colorPick, this.sizeButton, undo, clear, save, gallery, this.drawModeButton);
 
     tools.onChange = () => this.refresh();
     this.refresh();
@@ -137,8 +127,6 @@ export class Toolbar {
   }
 
   private pickColor(color: string): void {
-    // O seletor abre na cor atual.
-    this.colorInput.value = color;
     this.tools.setStyle({ color });
     if (this.tools.current === 'eraser') this.tools.select('brush');
   }
@@ -209,12 +197,14 @@ export class Toolbar {
   }
 
   private refresh(): void {
-    const { color, size } = this.tools.style;
-    for (const b of this.swatches) b.classList.toggle('selected', b.dataset.color === color);
-    // Cor que não é uma das rápidas: a bolinha de arco-íris fica marcada.
-    this.colorPick.classList.toggle('selected', !this.swatches.some((b) => b.dataset.color === color));
+    const { color, size, shape, shapeFilled } = this.tools.style;
+    this.colorDot.style.background = color;
     for (const [id, b] of this.toolButtons) b.classList.toggle('selected', id === this.tools.current);
-    this.shapeButton.replaceChildren(this.shapeIcon(this.tools.style.shape, this.tools.style.shapeFilled));
+    const iconKey = `${shape}|${shapeFilled}|${color}`;
+    if (iconKey !== this.shapeIconKey) {
+      this.shapeIconKey = iconKey;
+      this.shapeButton.replaceChildren(this.shapeIcon(shape, shapeFilled));
+    }
     // Bolinha com a cor e o tamanho atuais (limitada ao botão).
     const d = Math.max(6, Math.min(40, size * 0.8));
     this.sizeDot.style.width = `${d}px`;
