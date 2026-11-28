@@ -59,7 +59,15 @@ traço: qualquer coisa que o Canvas 2D desenhar aparece no rosto.
   - **Zoom e arraste:** pinça e dois dedos no iPad; no Mac, ctrl/⌘ + roda e a pinça do trackpad dão
     zoom, a roda ou espaço/botão do meio arrastam; teclas `+ − 0 r ⌘Z`. 🔍 volta ao papel inteiro.
   - **Espessura livre** de 3 a 80 px (cunha no popover do ●), com prévia no tamanho real na tela.
-  - **Cor:** 9 cores rápidas + `<input type="color">` nativo (bolinha de arco-íris).
+  - **Cor:** só o seletor do sistema, na barra de ferramentas (sem cores pré-definidas, a pedido). A
+    bolinha de arco-íris é desenhada pelo app; o `<input type="color">` fica invisível por cima dela
+    e recebe o toque, porque a aparência nativa do iOS saía oval.
+  - Uma barra só no molde (coluna à esquerda deitado, linha embaixo em pé). Os botões encolhem até
+    40 px em vez de quebrar linha: num iPad de 10,2" no Safari (~1080 × 736) a quebra empurrava o
+    papel e os últimos botões para fora da tela.
+  - Revisão independente da branch: corrigidos o `pointercancel` gravando a palma, a palma apoiada
+    antes do Pencil, o Pencil no meio de um gesto, o texto pendente fora do 💾/📷 e o ↩️ no meio do
+    traço.
   - **Formas** (círculo, elipse, quadrado, retângulo, triângulo, estrela, coração, linha), do centro
     para fora, cheias ou contorno, com prévia num canvas que nunca vai para o rosto.
   - **Balde** com regiões do molde: num ponto vazio, pinta só a pele, só um olho, só os lábios etc.;
@@ -77,6 +85,10 @@ traço: qualquer coisa que o Canvas 2D desenhar aparece no rosto.
   apoiada durante gestos, o seletor de cor do iOS (e se ele manda `input` ao vivo), o teclado abrindo
   no toque do 🔤, emojis no texto e o tempo do balde.
 - As ferramentas novas ainda não foram vistas no rosto (formas, balde e texto no espelho).
+- Achados menores da revisão, deixados para depois: fechar um popover com o 1º dedo de uma pinça faz o
+  2º dedo desenhar (`popover.ts`); não há recuperação se um `up` do mouse se perder (`gestures.ts`,
+  dá para usar `buttons === 0`); espaço + arrastar no Chrome do Mac reaciona o último botão clicado
+  (`input.ts`).
 - Se a câmera falhar, o app fica parado na tela do ▶️. O molde e o desenho poderiam funcionar sem
   câmera, mas hoje o `boot()` para no primeiro erro.
 
