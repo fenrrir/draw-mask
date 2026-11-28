@@ -4,7 +4,9 @@ import { registerSW } from 'virtual:pwa-register';
 import { config, OBJ_URL } from './config';
 import { headMetrics, loadCanonical } from './canonical';
 import { drawMolde, makeMoldeSpec, type MoldeSpec } from './draw/molde';
-import { DrawingBoard, canvasToBlob } from './draw/brush';
+import { DrawingBoard, canvasToBlob } from './draw/board';
+import { ToolController } from './draw/tools/controller';
+import { InputRouter } from './draw/input';
 import { startCamera } from './camera';
 import { createTracker } from './ar/tracker';
 import { PoseSmoother } from './ar/smoothing';
@@ -15,6 +17,11 @@ import { deleteDrawing, listDrawings, saveDrawing } from './storage';
 import { capturePhoto, sharePhoto } from './photo';
 
 registerSW({ immediate: true });
+
+// Só no dev: câmera falsa e helpers de teste (ver src/dev/testkit.ts).
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('fakecam')) {
+  (await import('./dev/testkit')).installTestkit();
+}
 
 function el<T extends HTMLElement = HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -90,17 +97,22 @@ function toolButton(label: string, aria: string): HTMLButtonElement {
   return b;
 }
 
-function buildToolbars(board: DrawingBoard, actions: { save(): void; gallery(): void }): void {
+function buildToolbars(
+  board: DrawingBoard,
+  tools: ToolController,
+  actions: { save(): void; gallery(): void },
+): void {
   const swatches: HTMLButtonElement[] = [];
   const sizeButtons: HTMLButtonElement[] = [];
   const eraser = toolButton('🧽', 'Borracha');
 
   const refresh = () => {
     for (const b of swatches) {
-      b.classList.toggle('selected', !board.state.eraser && b.dataset.color === board.state.color);
+      const erasing = tools.current === 'eraser';
+      b.classList.toggle('selected', !erasing && b.dataset.color === tools.style.color);
     }
-    for (const b of sizeButtons) b.classList.toggle('selected', Number(b.dataset.size) === board.state.size);
-    eraser.classList.toggle('selected', board.state.eraser);
+    for (const b of sizeButtons) b.classList.toggle('selected', Number(b.dataset.size) === tools.style.size);
+    eraser.classList.toggle('selected', tools.current === 'eraser');
   };
 
   for (const color of COLORS) {
@@ -110,9 +122,8 @@ function buildToolbars(board: DrawingBoard, actions: { save(): void; gallery(): 
     b.dataset.color = color;
     b.setAttribute('aria-label', `Cor ${color}`);
     b.addEventListener('click', () => {
-      board.state.color = color;
-      board.state.eraser = false;
-      refresh();
+      tools.setStyle({ color });
+      tools.select('brush');
     });
     swatches.push(b);
     ui.colors.append(b);
@@ -128,16 +139,14 @@ function buildToolbars(board: DrawingBoard, actions: { save(): void; gallery(): 
     b.append(dot);
     b.dataset.size = String(size);
     b.addEventListener('click', () => {
-      board.state.size = size;
-      refresh();
+      tools.setStyle({ size });
     });
     sizeButtons.push(b);
     ui.tools.append(b);
   });
 
   eraser.addEventListener('click', () => {
-    board.state.eraser = !board.state.eraser;
-    refresh();
+    tools.select(tools.current === 'eraser' ? 'brush' : 'eraser');
   });
   const undo = toolButton('↩️', 'Desfazer');
   undo.addEventListener('click', () => board.undo());
@@ -148,6 +157,7 @@ function buildToolbars(board: DrawingBoard, actions: { save(): void; gallery(): 
   const gallery = toolButton('🖼️', 'Galeria');
   gallery.addEventListener('click', () => actions.gallery());
   ui.tools.append(eraser, undo, clear, save, gallery);
+  tools.onChange = refresh;
   refresh();
 }
 
@@ -172,6 +182,14 @@ async function boot(): Promise<void> {
   const spec = makeMoldeSpec(metrics);
   drawMolde(ui.moldeCanvas, spec, model, metrics);
   const board = new DrawingBoard(ui.drawCanvas, spec.W, spec.H);
+  const tools = new ToolController(board);
+  new InputRouter(ui.moldeArea, {
+    screenToCanvas(clientX, clientY) {
+      const r = ui.drawCanvas.getBoundingClientRect();
+      return { x: ((clientX - r.left) * spec.W) / r.width, y: ((clientY - r.top) * spec.H) / r.height };
+    },
+    tool: () => tools.tool,
+  });
 
   // 2. Câmera e rastreador em paralelo.
   const [, tracker] = await Promise.all([startCamera(ui.video), createTracker()]);
@@ -224,6 +242,7 @@ async function boot(): Promise<void> {
       img.src = url;
       img.alt = '';
       img.addEventListener('click', async () => {
+        tools.cancel();
         await board.load(d.png);
         currentId = d.id;
         createdAt = d.createdAt;
@@ -257,11 +276,12 @@ async function boot(): Promise<void> {
 
   ui.btnGalleryClose.addEventListener('click', closeGallery);
   ui.btnNew.addEventListener('click', () => {
+    tools.cancel();
     board.reset();
     currentId = null;
     closeGallery();
   });
-  buildToolbars(board, { save: () => void save(), gallery: () => void openGallery() });
+  buildToolbars(board, tools, { save: () => void save(), gallery: () => void openGallery() });
 
   // 5. Layout: molde e palco do espelho mantêm a proporção do canvas e do vídeo.
   const layout = () => {

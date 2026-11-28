@@ -1,5 +1,5 @@
 import type { MirrorScene } from './ar/scene';
-import { canvasToBlob } from './draw/brush';
+import { canvasToBlob } from './draw/board';
 
 /** Compõe vídeo + WebGL, espelhados como a criança vê, e devolve um JPEG. */
 export async function capturePhoto(video: HTMLVideoElement, mirror: MirrorScene): Promise<File> {
