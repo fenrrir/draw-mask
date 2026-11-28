@@ -28,8 +28,8 @@ export interface Tool {
   move(points: ToolPoint[]): void;
   /** `tap`: o ponteiro quase não andou */
   end(tap: boolean): void;
-  /** desfaz o que o gesto atual já desenhou */
-  cancel(): void;
+  /** desfaz o que o gesto atual já desenhou; devolve true se apagou algo do desenho */
+  cancel(): boolean;
   /** a ferramenta deixa de ser a ativa (`commit`: gravar o que estiver pendente) */
   deactivate?(commit: boolean): void;
   /** a cor ou a espessura mudaram */

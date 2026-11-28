@@ -54,6 +54,19 @@ export class ToolController {
     this.onChange();
   }
 
+  /**
+   * Interrompe só o gesto em andamento (antes de desfazer); um texto em edição continua.
+   * Devolve true se isso já apagou um traço do desenho (aí o desfazer não precisa fazer mais nada).
+   */
+  interrupt(): boolean {
+    return this.tool.cancel();
+  }
+
+  /** Grava o que estiver pendente (texto em edição) antes de salvar, abrir a galeria ou fotografar. */
+  flush(): void {
+    this.tool.deactivate?.(true);
+  }
+
   /** Cancela o gesto em andamento e o que estiver pendente (ao abrir outro desenho). */
   cancel(): void {
     this.tool.cancel();

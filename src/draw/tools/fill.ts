@@ -38,7 +38,8 @@ export class FillTool implements Tool {
     this.board.onChange();
   }
 
-  cancel(): void {
+  cancel(): boolean {
     this.at = null;
+    return false;
   }
 }

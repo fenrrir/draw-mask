@@ -57,10 +57,11 @@ export class ShapeTool implements Tool {
     this.board.onChange();
   }
 
-  cancel(): void {
+  cancel(): boolean {
     this.anchor = null;
     this.last = null;
     this.clearPreview();
+    return false;
   }
 
   private clearPreview(): void {

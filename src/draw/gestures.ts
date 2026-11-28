@@ -96,12 +96,9 @@ export class InputMachine {
     const effects: Effect[] = [];
     if (this.stroke && this.stroke.kind !== 'touch') return this.ignore(ev);
     if (this.stroke) {
-      // O Pencil tem prioridade. Traço de dedo recente era a palma: desfaz. Antigo: fica.
-      effects.push(
-        ev.t - this.stroke.t0 < PEN_PREEMPT_MS
-          ? { type: 'tool-cancel' }
-          : { type: 'tool-end', tap: this.isTap(this.stroke) },
-      );
+      // O Pencil tem prioridade. Traço de dedo recente, ou toque parado (palma apoiada, mesmo
+      // antiga), era a palma: desfaz. Traço de dedo antigo e que andou: fica.
+      effects.push(this.isPalm(this.stroke, ev.t) ? { type: 'tool-cancel' } : { type: 'tool-end', tap: false });
       this.stroke = null;
     }
     if (this.gesture?.engaged) effects.push({ type: 'gesture-end' });
@@ -188,9 +185,14 @@ export class InputMachine {
     this.touches.delete(ev.id);
 
     if (this.stroke?.id === ev.id) {
-      const tap = this.isTap(this.stroke);
+      const stroke = this.stroke;
       this.stroke = null;
-      return [{ type: 'tool-end', tap }];
+      if (ev.type === 'cancel') {
+        // O sistema tirou o toque (palma descartada, gesto do iPadOS): desfaz o que parece palma;
+        // um traço longo fica, mas nunca vira toque (não dispara balde, carimbo nem texto).
+        return [this.isPalm(stroke, ev.t) ? { type: 'tool-cancel' } : { type: 'tool-end', tap: false }];
+      }
+      return [{ type: 'tool-end', tap: this.isTap(stroke) }];
     }
     if (this.pan === ev.id) {
       this.pan = null;
@@ -238,5 +240,10 @@ export class InputMachine {
 
   private isTap(s: Stroke): boolean {
     return s.travel < TAP_SLOP_PX;
+  }
+
+  /** Parece palma: toque parado, ou traço de dedo mais novo que PEN_PREEMPT_MS. */
+  private isPalm(s: Stroke, t: number): boolean {
+    return this.isTap(s) || (s.kind === 'touch' && t - s.t0 < PEN_PREEMPT_MS);
   }
 }

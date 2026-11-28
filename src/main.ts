@@ -155,6 +155,7 @@ async function boot(): Promise<void> {
   let thumbUrls: string[] = [];
 
   const save = async () => {
+    tools.flush();
     const now = Date.now();
     if (currentId === null) {
       currentId = crypto.randomUUID();
@@ -173,6 +174,7 @@ async function boot(): Promise<void> {
   };
 
   const openGallery = async () => {
+    tools.flush();
     const items = await listDrawings();
     ui.galleryGrid.replaceChildren();
     for (const d of items) {
@@ -239,7 +241,9 @@ async function boot(): Promise<void> {
     else loop.start();
   };
   const toolbar = new Toolbar(ui.tools, tools, {
-    undo: () => board.undo(),
+    undo: () => {
+      if (!tools.interrupt()) board.undo();
+    },
     clear: () => board.clear(),
     save: () => void save(),
     gallery: () => void openGallery(),
@@ -251,8 +255,7 @@ async function boot(): Promise<void> {
     if ((e.target as Element | null)?.closest?.('input, textarea')) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
-      tools.cancel();
-      board.undo();
+      if (!tools.interrupt()) board.undo();
     } else if (e.metaKey || e.ctrlKey || e.altKey) {
       return;
     } else if (e.key === '+' || e.key === '=') {
@@ -301,6 +304,7 @@ async function boot(): Promise<void> {
   let photoFile: File | null = null;
   let photoUrl = '';
   ui.btnPhoto.addEventListener('click', async () => {
+    tools.flush();
     photoFile = await capturePhoto(ui.video, mirror);
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     photoUrl = URL.createObjectURL(photoFile);

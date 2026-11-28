@@ -56,10 +56,11 @@ export class BrushTool implements Tool {
     this.board.onChange();
   }
 
-  cancel(): void {
-    if (!this.active) return;
+  cancel(): boolean {
+    if (!this.active) return false;
     this.active = false;
     this.board.abort();
+    return true;
   }
 
   private widthFor(p: ToolPoint): number {

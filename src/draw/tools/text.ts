@@ -70,11 +70,12 @@ export class TextTool implements Tool {
   }
 
   /** Um gesto de dois dedos cancela o arraste em andamento; o texto continua em edição. */
-  cancel(): void {
+  cancel(): boolean {
     if (this.drag && this.editing) this.editing.at = this.drag.at;
     this.drag = null;
     this.tapAt = null;
     this.render();
+    return false;
   }
 
   /** Ao trocar de ferramenta, grava o que já foi digitado; ao abrir outro desenho, descarta. */

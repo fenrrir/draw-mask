@@ -7,7 +7,7 @@ export interface InputTarget {
   /** chamado antes de um toque começar (para terminar a animação da vista) */
   beforeDown?(): void;
   /** ferramenta que recebe o gesto atual */
-  tool(): { begin(p: ToolPoint): void; move(ps: ToolPoint[]): void; end(tap: boolean): void; cancel(): void };
+  tool(): { begin(p: ToolPoint): void; move(ps: ToolPoint[]): void; end(tap: boolean): void; cancel(): boolean };
   /** vista do papel: gestos de dois dedos, arraste, roda (pontos em px da tela) */
   view: {
     gestureStart(a: Pt, b: Pt): void;
@@ -132,6 +132,9 @@ export class InputRouter {
     const tool = this.target.tool();
     switch (effect.type) {
       case 'tool-begin':
+        // O Pencil pode chegar no meio de um gesto, cujo fim acabou de começar uma animação:
+        // o traço começa na posição final da vista.
+        this.target.beforeDown?.();
         tool.begin(this.point(e, kind));
         break;
       case 'tool-move': {

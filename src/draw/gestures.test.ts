@@ -198,3 +198,42 @@ describe('InputMachine: arrastar o papel com o mouse', () => {
     expect(types(m.step(ev('down', 1, 'mouse', 10, 10, { pan: true })))).toEqual(['pan-start']);
   });
 });
+
+describe('InputMachine: toque cancelado pelo sistema (pointercancel)', () => {
+  it('um traço de dedo recente cancelado é desfeito (palma que o iPad descartou)', () => {
+    t = 10_000;
+    const m = new InputMachine();
+    m.step(ev('down', 1, 'touch', 100, 100));
+    m.step(ev('move', 1, 'touch', 140, 100));
+    t += 100;
+    expect(m.step(ev('cancel', 1, 'touch', 140, 100))).toEqual([{ type: 'tool-cancel' }]);
+  });
+
+  it('um toque parado cancelado é desfeito, mesmo antigo (não vira balde, forma nem texto)', () => {
+    t = 10_000;
+    const m = new InputMachine();
+    m.step(ev('down', 1, 'touch', 100, 100));
+    t += 2_000;
+    expect(m.step(ev('cancel', 1, 'touch', 100, 100))).toEqual([{ type: 'tool-cancel' }]);
+  });
+
+  it('um traço de dedo longo e antigo cancelado fica (sem virar toque)', () => {
+    t = 10_000;
+    const m = new InputMachine();
+    m.step(ev('down', 1, 'touch', 100, 100));
+    m.step(ev('move', 1, 'touch', 300, 100));
+    t += 2_000;
+    expect(m.step(ev('cancel', 1, 'touch', 300, 100))).toEqual([{ type: 'tool-end', tap: false }]);
+  });
+});
+
+describe('InputMachine: palma apoiada antes do Pencil', () => {
+  it('o Pencil desfaz um toque parado, mesmo com mais de 500 ms (palma apoiada)', () => {
+    t = 10_000;
+    const m = new InputMachine();
+    m.step(ev('down', 1, 'touch', 100, 100));
+    m.step(ev('move', 1, 'touch', 102, 101));
+    t += 1_500;
+    expect(types(m.step(ev('down', 2, 'pen', 300, 300)))).toEqual(['tool-cancel', 'tool-begin']);
+  });
+});
