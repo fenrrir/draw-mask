@@ -1,0 +1,7 @@
+node_modules
+dist
+dev-dist
+public/mediapipe-wasm
+public/models/*.task
+public/models/*.obj
+.DS_Store
