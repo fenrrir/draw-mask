@@ -1,20 +1,27 @@
 import type { DrawingBoard } from '../board';
 import { BrushTool } from './brush';
+import { ShapeTool } from './shape';
 import type { StyleState, Tool, ToolId } from './types';
 
 /** Guarda o estilo e a ferramenta ativa; a barra de ferramentas troca, o roteador usa. */
 export class ToolController {
-  readonly style: StyleState = { color: '#e53935', size: 18 };
+  readonly style: StyleState = { color: '#e53935', size: 18, shape: 'circle', shapeFilled: true };
   /** chamado quando a ferramenta ou o estilo mudam (para atualizar a barra) */
   onChange: () => void = () => {};
 
   private currentId: ToolId = 'brush';
   private readonly tools: Record<ToolId, Tool>;
 
-  constructor(board: DrawingBoard) {
+  /** `preview`: canvas por cima do desenho para a prévia das formas (nunca vai para o rosto) */
+  constructor(board: DrawingBoard, preview: HTMLCanvasElement) {
+    preview.width = board.width;
+    preview.height = board.height;
+    const previewCtx = preview.getContext('2d');
+    if (!previewCtx) throw new Error('Canvas 2D indisponível.');
     this.tools = {
       brush: new BrushTool(board, this.style, 'paint'),
       eraser: new BrushTool(board, this.style, 'erase'),
+      shape: new ShapeTool(board, previewCtx, this.style),
     };
   }
 

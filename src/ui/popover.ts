@@ -17,29 +17,38 @@ export function openPopover(anchor: HTMLElement, content: HTMLElement, onClose?:
     e.stopPropagation();
     e.preventDefault();
     close();
-  };
-  // O clique que segue o pointerdown de fechar também não pode acionar o botão de baixo.
-  const swallowClick = (e: MouseEvent) => {
-    if (el.contains(e.target as Node)) return;
-    e.stopPropagation();
-    e.preventDefault();
+    swallowNextClick();
   };
   const close = () => {
     if (openOne?.el !== el) return;
     openOne = null;
     el.remove();
     document.removeEventListener('pointerdown', outside, true);
-    window.setTimeout(() => document.removeEventListener('click', swallowClick, true), 0);
     onClose?.();
   };
   document.addEventListener('pointerdown', outside, true);
-  document.addEventListener('click', swallowClick, true);
   openOne = { el, close };
   return close;
 }
 
 export function closePopover(): void {
   openOne?.close();
+}
+
+/** O clique que segue o toque que fechou o popover também não pode acionar o botão de baixo. */
+function swallowNextClick(): void {
+  const swallow = (e: MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    done();
+  };
+  const done = () => {
+    document.removeEventListener('click', swallow, true);
+    window.clearTimeout(timer);
+  };
+  document.addEventListener('click', swallow, true);
+  // Se o toque virou arraste, não haverá clique: para de esperar.
+  const timer = window.setTimeout(done, 600);
 }
 
 /** Põe o painel ao lado do botão, do lado que tiver mais espaço, sem sair da janela. */

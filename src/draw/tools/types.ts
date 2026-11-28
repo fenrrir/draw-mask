@@ -1,12 +1,16 @@
 import type { PointerKind } from '../gestures';
+import type { ShapeKind } from '../shapes';
 
-export type ToolId = 'brush' | 'eraser';
+export type ToolId = 'brush' | 'eraser' | 'shape';
 
 /** Estilo compartilhado pelas ferramentas. */
 export interface StyleState {
   color: string;
   /** espessura base em px do canvas de desenho (33 px ≈ 1 cm no rosto) */
   size: number;
+  shape: ShapeKind;
+  /** forma cheia (true) ou só o contorno */
+  shapeFilled: boolean;
 }
 
 /** Ponto já convertido para px do canvas de desenho. */
