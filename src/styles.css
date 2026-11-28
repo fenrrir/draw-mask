@@ -82,8 +82,9 @@ body {
   grid-template-areas:
     'colors colors'
     'tools area';
-  grid-template-columns: auto 1fr;
-  grid-template-rows: auto 1fr;
+  /* minmax(0, …): o conteúdo das barras nunca estica o painel além da tela */
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
 }
 #colors {
   grid-area: colors;
@@ -96,10 +97,37 @@ body {
 #molde-area {
   grid-area: area;
 }
+
+/*
+ * Barras do molde: uma linha (ou coluna) só. Em tela pequena, os botões encolhem até 40 px em vez
+ * de quebrar linha (a quebra empurrava o papel e os últimos botões para fora da tela no iPad).
+ */
+.molde-panel .bar {
+  flex-wrap: nowrap;
+  align-items: center;
+  min-width: 0;
+  min-height: 0;
+}
+/* Barras em coluna: cabem botões de 56 px (mais o padding de 8 px de cada lado). */
+#tools,
+.app.full-draw #colors {
+  min-width: 56px;
+}
+.molde-panel .bar > .tool,
+.molde-panel .bar > .swatch,
+.molde-panel .bar > .color-pick {
+  box-sizing: border-box;
+  flex: 0 1 56px;
+  width: auto;
+  height: auto;
+  min-width: 40px;
+  min-height: 40px;
+  aspect-ratio: 1;
+}
 .app.full-draw .molde-panel {
   grid-template-areas: 'tools area colors';
-  grid-template-columns: auto 1fr auto;
-  grid-template-rows: 1fr;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
 }
 .app.full-draw #colors {
   flex-direction: column;
@@ -112,8 +140,8 @@ body {
       'colors'
       'area'
       'tools';
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
   #tools,
   .app.full-draw #colors {
