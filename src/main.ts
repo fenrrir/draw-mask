@@ -10,6 +10,7 @@ import { ToolController } from './draw/tools/controller';
 import { InputRouter } from './draw/input';
 import { PaperView } from './draw/paperView';
 import { Toolbar } from './ui/toolbar';
+import { TextBar } from './ui/textBar';
 import { startCamera } from './camera';
 import { createTracker } from './ar/tracker';
 import { MirrorLoop } from './ar/loop';
@@ -114,7 +115,7 @@ async function boot(): Promise<void> {
   drawMolde(ui.moldeCanvas, spec, model, metrics);
   const board = new DrawingBoard(ui.drawCanvas, spec.W, spec.H);
   const regions = buildRegionMap(spec.W, spec.H, templateLoops(model, spec));
-  const tools = new ToolController(board, ui.previewCanvas, regions);
+  const tools = new ToolController(board, ui.previewCanvas, regions, new TextBar());
   const paperView = new PaperView(ui.paper, ui.moldeArea, { W: spec.W, H: spec.H });
   new InputRouter(ui.moldeArea, {
     screenToCanvas: (clientX, clientY) => paperView.screenToCanvas(clientX, clientY),

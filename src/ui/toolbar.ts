@@ -103,6 +103,11 @@ export class Toolbar {
     this.toolButtons.set('shape', this.shapeButton);
     toolsBar.append(this.shapeButton);
 
+    const text = toolButton('🔤', 'Texto');
+    text.addEventListener('click', () => tools.select('text'));
+    this.toolButtons.set('text', text);
+    toolsBar.append(text);
+
     this.sizeButton = toolButton('', 'Espessura');
     this.sizeDot = document.createElement('span');
     this.sizeDot.className = 'size-dot';

@@ -448,6 +448,37 @@ button {
   font-size: 20px;
 }
 
+/* Barra de digitação do texto, no alto da tela (acima do teclado do iPad). */
+.text-bar {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
+}
+.text-bar-icon {
+  font-size: 28px;
+}
+.text-bar textarea {
+  width: min(52vw, 520px);
+  font: bold 26px system-ui, -apple-system, sans-serif;
+  border: 2px solid #ddd;
+  border-radius: 12px;
+  padding: 8px 10px;
+  resize: none;
+  /* o resto do app não deixa selecionar; aqui precisa */
+  -webkit-user-select: text;
+  user-select: text;
+  touch-action: manipulation;
+}
+
 .toast {
   position: fixed;
   left: 50%;

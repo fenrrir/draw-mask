@@ -1,7 +1,7 @@
 import type { PointerKind } from '../gestures';
 import type { ShapeKind } from '../shapes';
 
-export type ToolId = 'brush' | 'eraser' | 'fill' | 'shape';
+export type ToolId = 'brush' | 'eraser' | 'fill' | 'shape' | 'text';
 
 /** Estilo compartilhado pelas ferramentas. */
 export interface StyleState {
@@ -30,4 +30,8 @@ export interface Tool {
   end(tap: boolean): void;
   /** desfaz o que o gesto atual já desenhou */
   cancel(): void;
+  /** a ferramenta deixa de ser a ativa (`commit`: gravar o que estiver pendente) */
+  deactivate?(commit: boolean): void;
+  /** a cor ou a espessura mudaram */
+  restyle?(): void;
 }

@@ -2,6 +2,7 @@ import type { DrawingBoard } from '../board';
 import { BrushTool } from './brush';
 import { FillTool } from './fill';
 import { ShapeTool } from './shape';
+import { TextTool, type TextInput } from './text';
 import type { StyleState, Tool, ToolId } from './types';
 
 /** Guarda o estilo e a ferramenta ativa; a barra de ferramentas troca, o roteador usa. */
@@ -15,9 +16,9 @@ export class ToolController {
 
   /**
    * `preview`: canvas por cima do desenho para a prévia das formas (nunca vai para o rosto).
-   * `regions`: mapa de regiões do molde, para o balde.
+   * `regions`: mapa de regiões do molde, para o balde. `textInput`: a barra de digitação.
    */
-  constructor(board: DrawingBoard, preview: HTMLCanvasElement, regions: Uint8Array) {
+  constructor(board: DrawingBoard, preview: HTMLCanvasElement, regions: Uint8Array, textInput: TextInput) {
     preview.width = board.width;
     preview.height = board.height;
     const previewCtx = preview.getContext('2d');
@@ -27,6 +28,7 @@ export class ToolController {
       eraser: new BrushTool(board, this.style, 'erase'),
       fill: new FillTool(board, this.style, regions),
       shape: new ShapeTool(board, previewCtx, this.style),
+      text: new TextTool(board, previewCtx, this.style, textInput),
     };
   }
 
@@ -41,17 +43,20 @@ export class ToolController {
   select(id: ToolId): void {
     if (id === this.currentId) return;
     this.tool.cancel();
+    this.tool.deactivate?.(true);
     this.currentId = id;
     this.onChange();
   }
 
   setStyle(patch: Partial<StyleState>): void {
     Object.assign(this.style, patch);
+    this.tool.restyle?.();
     this.onChange();
   }
 
-  /** Cancela o gesto em andamento (ao abrir outro desenho, por exemplo). */
+  /** Cancela o gesto em andamento e o que estiver pendente (ao abrir outro desenho). */
   cancel(): void {
     this.tool.cancel();
+    this.tool.deactivate?.(false);
   }
 }
