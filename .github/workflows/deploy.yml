@@ -1,0 +1,59 @@
+# Publica o app no GitHub Pages a cada push na main (ou à mão, em Actions → Deploy → Run workflow).
+# No repositório: Settings → Pages → Source: "GitHub Actions".
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Um deploy por vez; um push novo não interrompe o que já está publicando.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      # O postinstall copia o WASM do MediaPipe para public/mediapipe-wasm.
+      - run: npm ci
+
+      # O modelo e o OBJ ficam fora do git: baixados aqui (Hugging Face, GCS e GitHub).
+      - run: npm run fetch-models
+
+      - run: npm test
+
+      # Caminho base do site (ex.: /DrawMask/ em https://<usuário>.github.io/DrawMask/).
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - run: npm run build -- --base="$BASE_PATH/"
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

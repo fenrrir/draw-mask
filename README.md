@@ -11,4 +11,7 @@ npm run dev:ipad   # iPad na mesma rede: https://<ip-do-mac>:5173 (aceite o avis
 ```
 
 No iPad, instale pelo Safari em Compartilhar → Adicionar à Tela de Início.
+
+Publicação: o workflow `.github/workflows/deploy.yml` publica no GitHub Pages a cada push na `main`
+(ative Settings → Pages → Source: GitHub Actions).
 Estado do projeto e próximos passos: veja `CLAUDE.md`.

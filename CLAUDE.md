@@ -113,6 +113,22 @@ rodando, a configuração `dev-teste` do `.claude/launch.json` sobe outro na por
 No iPad, o Safari mostra um aviso de certificado no `dev:ipad`; é preciso aceitar para a câmera
 funcionar. A tela inicial mostra um botão ▶️, que liga a câmera e carrega o modelo.
 
+### Publicar no GitHub Pages
+
+`.github/workflows/deploy.yml` publica a cada push na `main` (ou à mão, em Actions → Deploy → Run
+workflow): `npm ci` (copia o WASM), `npm run fetch-models` (o modelo e o OBJ não estão no git),
+`npm test` e `npm run build -- --base=<caminho do site>/`, com o caminho vindo do
+`actions/configure-pages`. No repositório, ative Settings → Pages → Source: **GitHub Actions**. O site
+fica em `https://<usuário>.github.io/<repositório>/`, com HTTPS de verdade: no iPad a câmera abre sem
+aviso e a instalação pela Tela de Início funciona. Repositório privado exige plano pago do GitHub para
+ter Pages.
+
+Conferido em 30/11/2026, com o build em `/DrawMask/`: `index.html`, manifest (`start_url` e `scope`),
+ícones, OBJ, modelo e WASM saem e carregam do subcaminho. O kit de teste não entra no build. O
+service worker (`/DrawMask/sw.js`) não registra no painel de navegador do app Claude ("unknown error
+when fetching the script"), embora o arquivo seja servido certo; falta conferir no Safari ou no
+Chrome.
+
 ### Parâmetros de URL (calibração sem recompilar, em `src/config.ts`)
 
 | Parâmetro | Padrão | Para quê |
@@ -142,6 +158,8 @@ O botão 🐞 no canto do espelho também liga e desliga o modo debug.
    durante gestos, o seletor de cor do iOS, o teclado do 🔤 e o tempo do balde.
 5. **Ferramentas novas no rosto** (Mac): formas, balde e texto no espelho, legíveis e no lugar.
 6. Juntar a branch `feat/desenho` na `main`.
+7. Criar o repositório no GitHub (público, ou privado com plano pago), enviar o código, ativar o Pages
+   com fonte "GitHub Actions" e testar o site no iPad (câmera, instalação, modo offline).
 
 ## Arquivos
 
