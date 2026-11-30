@@ -1,7 +1,9 @@
 # DrawMask: contexto para continuar o trabalho
 
 Responda em português. Este arquivo descreve o estado do projeto em 28/11/2026 e o que falta.
-O trabalho do modo de desenho está na branch `feat/desenho` (ainda não juntada na `main`).
+Repositório: https://github.com/fenrrir/draw-mask (público). Site: https://fenrrir.github.io/draw-mask/
+(GitHub Pages, publicado a cada push na `main`). A branch `feat/desenho` foi juntada na `main` em
+30/11/2026.
 A especificação completa está no doc "Desenho no rosto — implementação nível 2 (navegador)":
 https://claude.ai/artifact/9GR2avtgjt4N6jMKixB3UV
 
@@ -123,11 +125,14 @@ fica em `https://<usuário>.github.io/<repositório>/`, com HTTPS de verdade: no
 aviso e a instalação pela Tela de Início funciona. Repositório privado exige plano pago do GitHub para
 ter Pages.
 
-Conferido em 30/11/2026, com o build em `/DrawMask/`: `index.html`, manifest (`start_url` e `scope`),
-ícones, OBJ, modelo e WASM saem e carregam do subcaminho. O kit de teste não entra no build. O
-service worker (`/DrawMask/sw.js`) não registra no painel de navegador do app Claude ("unknown error
-when fetching the script"), embora o arquivo seja servido certo; falta conferir no Safari ou no
-Chrome.
+Publicado em 30/11/2026: o Pages foi ativado com fonte "GitHub Actions" e o primeiro deploy passou.
+No site, o contexto é seguro, o service worker registra (escopo `/draw-mask/`), o molde aparece e
+OBJ, modelo e WASM carregam do subcaminho. O kit de teste não entra no build. (Num `vite preview`
+local, o service worker não registrava no painel de navegador do app Claude; no site, registra.)
+
+O remoto `origin` usa SSH (`git@github.com:fenrrir/draw-mask.git`), que autentica como `fenrrir`. Por
+HTTPS, o token do `gh` dessa conta não tem o escopo `workflow`, e o GitHub recusa push que mexe em
+`.github/workflows/`.
 
 ### Parâmetros de URL (calibração sem recompilar, em `src/config.ts`)
 
@@ -157,9 +162,8 @@ O botão 🐞 no canto do espelho também liga e desliga o modo debug.
    funcionando no app instalado. Das ferramentas novas: pinça e giro com os dedos, Pencil com a palma
    durante gestos, o seletor de cor do iOS, o teclado do 🔤 e o tempo do balde.
 5. **Ferramentas novas no rosto** (Mac): formas, balde e texto no espelho, legíveis e no lugar.
-6. Juntar a branch `feat/desenho` na `main`.
-7. Criar o repositório no GitHub (público, ou privado com plano pago), enviar o código, ativar o Pages
-   com fonte "GitHub Actions" e testar o site no iPad (câmera, instalação, modo offline).
+6. **Site publicado no iPad:** abrir https://fenrrir.github.io/draw-mask/ no Safari (a câmera deve
+   abrir sem aviso de certificado), instalar pela Tela de Início e testar sem rede (modo offline).
 
 ## Arquivos
 
