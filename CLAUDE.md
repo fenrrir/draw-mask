@@ -228,6 +228,11 @@ O botão 🐞 no canto do espelho também liga e desliga o modo debug.
   pré-multiplicadas; cresce 2 px sobre bordas com tinta e mistura (sem halo).
 - **Texto e formas** ficam em pé no papel (e no rosto), mesmo com o papel girado; letra = 3 × a
   espessura, mínimo 24 px; fonte do sistema (offline).
+- **Câmera:** sem câmera conectada (num Mac mini, por exemplo), o Safari não dá `NotFoundError`, dá
+  `OverconstrainedError` ("Invalid constraint"), mesmo com as preferências só como `ideal`. O
+  `openCameraStream` (`src/camera.ts`) confere o `enumerateDevices`: sem câmera, vira "Nenhuma câmera
+  encontrada. Conecte uma câmera e toque em 🔄."; com câmera, tenta de novo com `{ video: true }`.
+  As mensagens ficam em `cameraErrorMessage` (bloqueada, ausente, ocupada por outro app).
 - **Foto:** a prévia abre num overlay, e o 📤 chama `navigator.share` num toque novo, porque o Safari
   recusa o compartilhamento depois de operações assíncronas.
 - **Versões:** `@mediapipe/tasks-vision` fixado em 1.2.3 (a 1.3 ainda está em RC), three 0.187,

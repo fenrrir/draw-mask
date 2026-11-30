@@ -11,7 +11,7 @@ import { InputRouter } from './draw/input';
 import { PaperView } from './draw/paperView';
 import { Toolbar } from './ui/toolbar';
 import { TextBar } from './ui/textBar';
-import { startCamera } from './camera';
+import { cameraErrorMessage, startCamera } from './camera';
 import { createTracker } from './ar/tracker';
 import { MirrorLoop } from './ar/loop';
 import { MirrorScene } from './ar/scene';
@@ -320,16 +320,6 @@ async function boot(): Promise<void> {
   ui.start.classList.add('hidden');
 }
 
-function describeError(err: unknown): string {
-  if (err instanceof DOMException) {
-    if (err.name === 'NotAllowedError') {
-      return 'A câmera foi bloqueada. Permita a câmera para este site nos ajustes do Safari e toque em 🔄.';
-    }
-    if (err.name === 'NotFoundError') return 'Nenhuma câmera encontrada.';
-  }
-  return err instanceof Error ? err.message : String(err);
-}
-
 // Impede o zoom por pinça do Safari no app inteiro.
 for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
   document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
@@ -346,6 +336,6 @@ ui.btnStart.addEventListener('click', () => {
     failed = true;
     ui.btnStart.disabled = false;
     ui.btnStart.textContent = '🔄';
-    ui.startMsg.textContent = describeError(err);
+    ui.startMsg.textContent = cameraErrorMessage(err);
   });
 });
